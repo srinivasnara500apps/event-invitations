@@ -4,6 +4,8 @@ import { normalizeSlug } from '../lib/slug.js'
 import { isIsoDateTime, sanitizeWeddingContent, toPublicWedding } from '../lib/weddingContent.js'
 import { describeWedding, escapeHtml, injectHead, toAbsoluteUrl, META_END, META_START } from '../lib/pageMeta.js'
 import { readConfig } from '../config.js'
+import { describeConnectionError, isDatabaseUnavailable, redactUri } from '../db.js'
+import { toRecordId } from '../repositories/staffRepository.js'
 import sampleSeed from '../seed/weddings/sai-krishna-weds-sri-lakshmi.js'
 
 describe('normalizeSlug', () => {
@@ -116,29 +118,67 @@ describe('page meta helpers', () => {
   })
 })
 
+const DATABASE_URL = 'postgresql://postgres.abc:secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
+
 describe('readConfig', () => {
-  test('development defaults to a local database', () => {
-    const config = readConfig({ isProduction: false, env: {} })
-    assert.equal(config.mongoUri, 'mongodb://127.0.0.1:27017')
-    assert.equal(config.mongoDbName, 'andhra_wedding')
+  test('defaults', () => {
+    const config = readConfig({ isProduction: false, env: { DATABASE_URL } })
+    assert.equal(config.databaseUrl, DATABASE_URL)
+    assert.equal(config.databaseSchema, 'event_invitations')
     assert.equal(config.port, 3000)
     assert.equal(config.trustProxy, false)
   })
 
-  test('production requires MONGODB_URI', () => {
-    assert.throws(() => readConfig({ isProduction: true, env: {} }), /MONGODB_URI is not set/)
+  test('DATABASE_URL is required, in development too', () => {
+    assert.throws(() => readConfig({ isProduction: true, env: {} }), /DATABASE_URL is not set/)
+    assert.throws(() => readConfig({ isProduction: false, env: {} }), /DATABASE_URL is not set/)
+    assert.throws(() => readConfig({ isProduction: false, env: { DATABASE_URL: 'mongodb://127.0.0.1:27017' } }), /postgresql:\/\//)
+  })
+
+  test('DATABASE_SCHEMA must be a plain name', () => {
+    assert.equal(readConfig({ isProduction: false, env: { DATABASE_URL, DATABASE_SCHEMA: 'invites_2' } }).databaseSchema, 'invites_2')
+    for (const bad of ['Invites', 'a-b', 'a.b', '1abc', 'x"; drop table y']) {
+      assert.throws(() => readConfig({ isProduction: false, env: { DATABASE_URL, DATABASE_SCHEMA: bad } }), /DATABASE_SCHEMA/)
+    }
   })
 
   test('validates and normalises values', () => {
     const config = readConfig({
       isProduction: true,
-      env: { MONGODB_URI: 'mongodb://db', PUBLIC_SITE_URL: 'https://invites.example.com/', PORT: '8080', TRUST_PROXY: '1' },
+      env: { DATABASE_URL, PUBLIC_SITE_URL: 'https://invites.example.com/', PORT: '8080', TRUST_PROXY: '1' },
     })
     assert.equal(config.publicSiteUrl, 'https://invites.example.com')
     assert.equal(config.port, 8080)
     assert.equal(config.trustProxy, 1)
-    assert.throws(() => readConfig({ isProduction: false, env: { PORT: 'abc' } }), /PORT/)
-    assert.throws(() => readConfig({ isProduction: false, env: { PUBLIC_SITE_URL: 'invites.example.com' } }), /PUBLIC_SITE_URL/)
-    assert.throws(() => readConfig({ isProduction: false, env: { PUBLIC_SITE_URL: 'ftp://x.test' } }), /PUBLIC_SITE_URL/)
+    assert.throws(() => readConfig({ isProduction: false, env: { DATABASE_URL, PORT: 'abc' } }), /PORT/)
+    assert.throws(() => readConfig({ isProduction: false, env: { DATABASE_URL, PUBLIC_SITE_URL: 'invites.example.com' } }), /PUBLIC_SITE_URL/)
+    assert.throws(() => readConfig({ isProduction: false, env: { DATABASE_URL, PUBLIC_SITE_URL: 'ftp://x.test' } }), /PUBLIC_SITE_URL/)
+  })
+})
+
+describe('database helpers', () => {
+  test('isDatabaseUnavailable tells outages from bugs', () => {
+    for (const code of ['ECONNREFUSED', 'ENOTFOUND', 'CONNECT_TIMEOUT', 'CONNECTION_CLOSED', '57P03', '08006', '53300']) {
+      assert.equal(isDatabaseUnavailable({ code }), true, code)
+    }
+    for (const error of [{ code: '23505' }, { code: '42P01' }, new TypeError('x'), null, { code: 11000 }]) {
+      assert.equal(isDatabaseUnavailable(error), false)
+    }
+  })
+
+  test('connection errors never print the password', () => {
+    assert.equal(redactUri(DATABASE_URL), 'postgresql://***@aws-0-ap-south-1.pooler.supabase.com:5432/postgres')
+    const message = describeConnectionError(Object.assign(new Error('password authentication failed'), { code: '28P01' }), DATABASE_URL)
+    assert.equal(message.includes('secret'), false)
+    assert.match(message, /password in DATABASE_URL is wrong/)
+    assert.match(describeConnectionError({ code: 'ENETUNREACH', message: 'x' }, DATABASE_URL), /Session pooler/)
+  })
+
+  test('toRecordId accepts UUIDs and imported MongoDB ids only', () => {
+    assert.equal(toRecordId('0f8fad5b-d9cb-469f-a165-70867728950e'), '0f8fad5b-d9cb-469f-a165-70867728950e')
+    assert.equal(toRecordId('65A1B2C3D4E5F60718293A4B'), '65a1b2c3d4e5f60718293a4b')
+    for (const bad of ['new', '', '123', '0f8fad5b-d9cb-469f-a165-70867728950', "1' or '1'='1", null, 42]) {
+      assert.equal(toRecordId(bad), null)
+    }
   })
 })

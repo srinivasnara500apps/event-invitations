@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { DEFAULT_SCHEMA, isValidSchemaName } from './db.js'
 import { readCloudinaryConfig } from './lib/cloudinary.js'
 
 export const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url))
@@ -44,22 +45,35 @@ function readTrustProxy(value) {
   return /^\d+$/.test(value) ? Number(value) : value
 }
 
-/**
- * Reads configuration from environment variables.
- * In development MongoDB defaults to a local server; in production it must be configured explicitly.
- */
-export function readConfig({ isProduction, env = process.env } = {}) {
-  const mongoUri = env.MONGODB_URI || (isProduction ? '' : 'mongodb://127.0.0.1:27017')
-  if (!mongoUri) {
-    throw new Error('MONGODB_URI is not set. Add it to the environment (see .env.example).')
+function readDatabaseUrl(value) {
+  if (!value) {
+    throw new Error(
+      'DATABASE_URL is not set. Add your Postgres connection string to .env (see .env.example). ' +
+        'On Supabase: Connect → "Session pooler" → URI.',
+    )
   }
+  if (!/^postgres(ql)?:\/\//.test(value)) {
+    throw new Error('DATABASE_URL must start with postgresql:// or postgres://.')
+  }
+  return value
+}
 
+function readSchema(value) {
+  const schema = value || DEFAULT_SCHEMA
+  if (!isValidSchemaName(schema)) {
+    throw new Error(`DATABASE_SCHEMA may only contain lower-case letters, digits and _ (got "${value}").`)
+  }
+  return schema
+}
+
+/** Reads configuration from environment variables. */
+export function readConfig({ isProduction, env = process.env } = {}) {
   return Object.freeze({
     isProduction,
     host: env.HOST || '0.0.0.0',
     port: readPort(env.PORT, 3000),
-    mongoUri,
-    mongoDbName: env.MONGODB_DB || 'andhra_wedding',
+    databaseUrl: readDatabaseUrl(env.DATABASE_URL),
+    databaseSchema: readSchema(env.DATABASE_SCHEMA),
     publicSiteUrl: readSiteUrl(env.PUBLIC_SITE_URL),
     trustProxy: readTrustProxy(env.TRUST_PROXY),
     // Photo and music uploads; null (uploads switched off) when Cloudinary is not configured.

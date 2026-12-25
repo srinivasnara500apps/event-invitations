@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
  *
  * Every rule is a function `(value, path, ctx) => cleanValue | undefined`. Rules trim text, drop
  * blanks and report problems through `ctx.error(path, message)`. Objects keep only the keys in
- * their shape, so unknown or malicious fields (such as MongoDB operators) are never stored.
+ * their shape, so unknown or malicious fields (such as database operators) are never stored.
  */
 
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g

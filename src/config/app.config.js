@@ -1,6 +1,6 @@
 /**
  * Application-level configuration.
- * Wedding-specific content does NOT belong here; it lives in MongoDB and arrives through the API.
+ * Wedding-specific content does NOT belong here; it lives in the database and arrives through the API.
  */
 export const appConfig = Object.freeze({
   /** Base path of the API, served by the same Node server as the pages (see server/). */

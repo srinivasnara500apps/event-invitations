@@ -7,7 +7,7 @@ import { isoDateTime, sanitize, object, text } from '../lib/schema.js'
 import { normalizeSlug, slugify } from '../lib/slug.js'
 import { createWeddingContent, sanitizeRecordDetails, sanitizeWeddingContent } from '../lib/weddingContent.js'
 import { removeWeddingMedia } from '../lib/weddingMedia.js'
-import { normalizeEmail, SESSION_LIFETIME_MS, toObjectId, toStaffProfile } from '../repositories/staffRepository.js'
+import { normalizeEmail, SESSION_LIFETIME_MS, toRecordId, toStaffProfile } from '../repositories/staffRepository.js'
 import { sendApiError } from './api.js'
 
 export const SESSION_COOKIE = 'wi_admin'
@@ -145,8 +145,8 @@ export function createAdminRouter({ weddings, staff, cloudinary = null, publicSi
     }
 
     accountLimiter.reset(email)
-    const token = await staff.createSession(member._id, { userAgent: req.get('user-agent') })
-    await staff.recordLogin(member._id)
+    const token = await staff.createSession(member.id, { userAgent: req.get('user-agent') })
+    await staff.recordLogin(member.id)
     setSessionCookie(req, res, token)
     res.json(sessionInfo(req, member))
   })
@@ -167,7 +167,7 @@ export function createAdminRouter({ weddings, staff, cloudinary = null, publicSi
   // ---- Weddings -----------------------------------------------------------------------------
 
   function weddingId(req) {
-    const id = toObjectId(req.params.id)
+    const id = toRecordId(req.params.id)
     if (!id) throw new AppError(404, 'NOT_FOUND', 'This wedding no longer exists.')
     return id
   }

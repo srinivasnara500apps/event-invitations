@@ -1,20 +1,17 @@
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { randomBytes } from 'node:crypto'
-import { connectToDatabase } from '../db.js'
 import { createApp } from '../app.js'
 import { hashPassword } from '../lib/password.js'
-import { createWeddingRepository, migrateWeddingRecords } from '../repositories/weddingRepository.js'
+import { createWeddingRepository } from '../repositories/weddingRepository.js'
 import { createStaffRepository } from '../repositories/staffRepository.js'
 import { createCloudinary } from '../lib/cloudinary.js'
-import { createSilentLogger, fakeCloudinaryApi, TEMPLATE } from './helpers.js'
+import { connectTestDatabase, createSilentLogger, dropTestDatabase, fakeCloudinaryApi, TEMPLATE, TEST_DATABASE_URL } from './helpers.js'
 
 /**
- * The admin API end to end, against a real MongoDB (a throw-away database, dropped afterwards):
- *   TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test
+ * The admin API end to end, against a real Postgres (a throw-away schema, dropped afterwards):
+ *   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test
  */
-const uri = process.env.TEST_MONGODB_URI
 
 const ADMIN = { email: 'admin@example.com', name: 'Asha Admin', password: 'admin-password-123' }
 const EDITOR = { email: 'editor@example.com', name: 'Eshwar Editor', password: 'editor-password-123' }
@@ -48,21 +45,20 @@ function createClient(baseUrl) {
   }
 }
 
-describe('admin API (MongoDB)', { skip: uri ? false : 'set TEST_MONGODB_URI to run' }, () => {
+describe('admin API (Postgres)', { skip: TEST_DATABASE_URL ? false : 'set TEST_DATABASE_URL to run' }, () => {
   let connection
   let server
   let baseUrl
   let staff
 
   before(async () => {
-    connection = await connectToDatabase({ mongoUri: uri, mongoDbName: `andhra_wedding_test_${randomBytes(4).toString('hex')}` })
-    await migrateWeddingRecords(connection.db)
-    staff = createStaffRepository(connection.db)
+    connection = await connectTestDatabase()
+    staff = createStaffRepository(connection)
     await staff.create({ email: ADMIN.email, name: ADMIN.name, role: 'admin', passwordHash: await hashPassword(ADMIN.password) })
     await staff.create({ email: EDITOR.email, name: EDITOR.name, role: 'editor', passwordHash: await hashPassword(EDITOR.password) })
 
     const app = createApp({
-      weddings: createWeddingRepository(connection.db),
+      weddings: createWeddingRepository(connection),
       staff,
       checkHealth: async () => {},
       getTemplate: async () => TEMPLATE,
@@ -75,8 +71,7 @@ describe('admin API (MongoDB)', { skip: uri ? false : 'set TEST_MONGODB_URI to r
 
   after(async () => {
     await new Promise((resolve) => server?.close(resolve))
-    await connection?.db.dropDatabase()
-    await connection?.client.close()
+    await dropTestDatabase(connection)
   })
 
   describe('signing in', () => {
@@ -143,7 +138,7 @@ describe('admin API (MongoDB)', { skip: uri ? false : 'set TEST_MONGODB_URI to r
       const member = await staff.create({ email: temp.email, name: temp.name, role: 'editor', passwordHash: await hashPassword(temp.password) })
       const client = createClient(baseUrl)
       assert.equal((await client.login(temp)).status, 200)
-      await staff.setActive(member._id, false)
+      await staff.setActive(member.id, false)
       assert.equal((await client.get('/api/admin/weddings')).status, 401)
       assert.equal((await client.login(temp)).status, 401)
     })
@@ -340,7 +335,7 @@ describe('admin API (MongoDB)', { skip: uri ? false : 'set TEST_MONGODB_URI to r
         { fetch: api.fetch },
       )
       const app = createApp({
-        weddings: createWeddingRepository(connection.db),
+        weddings: createWeddingRepository(connection),
         staff,
         cloudinary,
         checkHealth: async () => {},
@@ -403,7 +398,7 @@ describe('admin API (MongoDB)', { skip: uri ? false : 'set TEST_MONGODB_URI to r
         },
       )
       const app = createApp({
-        weddings: createWeddingRepository(connection.db),
+        weddings: createWeddingRepository(connection),
         staff,
         cloudinary: offline,
         checkHealth: async () => {},

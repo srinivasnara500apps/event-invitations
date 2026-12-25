@@ -16,7 +16,7 @@ const routes = [
       { path: 'login', name: 'admin-login', component: () => import('@/admin/views/LoginView.vue') },
       { path: 'weddings/new', name: 'admin-wedding-new', component: () => import('@/admin/views/WeddingCreateView.vue') },
       {
-        path: 'weddings/:id([a-f0-9]{24})',
+        path: 'weddings/:id([a-f0-9-]{24,36})',
         name: 'admin-wedding-edit',
         component: () => import('@/admin/views/WeddingEditView.vue'),
         props: true,

@@ -3,12 +3,12 @@ import { readdir } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { ROOT_DIR, loadEnvFile, readConfig } from '../config.js'
 import { connectToDatabase, describeConnectionError } from '../db.js'
-import { createWeddingRepository, migrateWeddingRecords } from '../repositories/weddingRepository.js'
+import { createWeddingRepository } from '../repositories/weddingRepository.js'
 import { normalizeSlug } from '../lib/slug.js'
 import { sanitizeWeddingContent, WEDDING_STATUSES } from '../lib/weddingContent.js'
 
 /**
- * Loads the weddings in server/seed/weddings/ into MongoDB.
+ * Loads the weddings in server/seed/weddings/ into the database.
  *   npm run db:seed                   adds weddings that do not exist yet; existing ones are left alone
  *   npm run db:seed -- --overwrite    replaces existing weddings with the seed files
  */
@@ -56,20 +56,19 @@ async function main() {
 
   loadEnvFile()
   const config = readConfig({ isProduction: false })
-  const { client, db } = await connectToDatabase(config).catch((error) => {
-    throw new Error(describeConnectionError(error, config.mongoUri))
+  const database = await connectToDatabase(config).catch((error) => {
+    throw new Error(describeConnectionError(error, config.databaseUrl))
   })
   try {
-    await migrateWeddingRecords(db)
-    const weddings = createWeddingRepository(db)
+    const weddings = createWeddingRepository(database)
     for (const { seed } of seeds) {
       const result = await weddings.save(seed, { overwrite })
       const note = result === 'skipped' ? ' (already exists; run with --overwrite to replace it)' : ''
       console.log(`[seed] ${seed.slug}: ${result}${note}`)
     }
-    console.log(`[seed] Done. Database "${config.mongoDbName}".`)
+    console.log(`[seed] Done. Database schema "${database.schema}".`)
   } finally {
-    await client.close()
+    await database.close()
   }
 }
 

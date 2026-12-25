@@ -1,6 +1,4 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { ObjectId } from 'mongodb'
-import { COLLECTIONS } from '../db.js'
 
 export const STAFF_ROLES = Object.freeze(['admin', 'editor'])
 
@@ -16,45 +14,74 @@ function hashToken(token) {
   return createHash('sha256').update(token).digest('hex')
 }
 
-/** What the admin app may know about a staff member (never the password hash). */
-export function toStaffProfile(staff) {
-  return { id: staff._id.toHexString(), email: staff.email, name: staff.name, role: staff.role }
+/** A `staff` row as the rest of the server uses it. */
+function toMember(row, { withPasswordHash = false } = {}) {
+  const member = {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    active: row.active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastLoginAt: row.last_login_at ?? null,
+  }
+  if (withPasswordHash) member.passwordHash = row.password_hash
+  return member
 }
 
-export function createStaffRepository(db) {
-  const staff = db.collection(COLLECTIONS.staff)
-  const sessions = db.collection(COLLECTIONS.sessions)
+/** What the admin app may know about a staff member (never the password hash). */
+export function toStaffProfile(staff) {
+  return { id: staff.id, email: staff.email, name: staff.name, role: staff.role }
+}
+
+/** @param {{ sql: import('postgres').Sql, schema: string }} db  the result of connectToDatabase */
+export function createStaffRepository({ sql, schema }) {
+  const staff = sql(`${schema}.staff`)
+  const sessions = sql(`${schema}.sessions`)
 
   return {
-    findByEmail(email) {
-      return staff.findOne({ email: normalizeEmail(email) })
+    /** Includes the password hash, for checking a sign-in. */
+    async findByEmail(email) {
+      const [row] = await sql`select * from ${staff} where email = ${normalizeEmail(email)}`
+      return row ? toMember(row, { withPasswordHash: true }) : null
     },
 
-    list() {
-      return staff.find({}, { projection: { passwordHash: 0 } }).sort({ createdAt: 1 }).toArray()
+    async list() {
+      const rows = await sql`select * from ${staff} order by created_at`
+      return rows.map((row) => toMember(row))
     },
 
     async create({ email, name, role, passwordHash }) {
       if (!STAFF_ROLES.includes(role)) throw new Error(`Role must be one of: ${STAFF_ROLES.join(', ')}.`)
       const now = new Date()
-      const record = { email: normalizeEmail(email), name: name.trim(), role, passwordHash, active: true, createdAt: now, updatedAt: now }
-      const { insertedId } = await staff.insertOne(record)
-      return { ...record, _id: insertedId }
+      const [row] = await sql`
+        insert into ${staff} ${sql({
+          email: normalizeEmail(email),
+          name: name.trim(),
+          role,
+          password_hash: passwordHash,
+          active: true,
+          created_at: now,
+          updated_at: now,
+        })}
+        returning *`
+      return toMember(row)
     },
 
     /** Changing a password or disabling an account also signs that person out everywhere. */
     async setPassword(staffId, passwordHash) {
-      await staff.updateOne({ _id: staffId }, { $set: { passwordHash, updatedAt: new Date() } })
-      await sessions.deleteMany({ staffId })
+      await sql`update ${staff} set password_hash = ${passwordHash}, updated_at = ${new Date()} where id = ${staffId}`
+      await sql`delete from ${sessions} where staff_id = ${staffId}`
     },
 
     async setActive(staffId, active) {
-      await staff.updateOne({ _id: staffId }, { $set: { active, updatedAt: new Date() } })
-      if (!active) await sessions.deleteMany({ staffId })
+      await sql`update ${staff} set active = ${active}, updated_at = ${new Date()} where id = ${staffId}`
+      if (!active) await sql`delete from ${sessions} where staff_id = ${staffId}`
     },
 
-    recordLogin(staffId) {
-      return staff.updateOne({ _id: staffId }, { $set: { lastLoginAt: new Date() } })
+    async recordLogin(staffId) {
+      await sql`update ${staff} set last_login_at = ${new Date()} where id = ${staffId}`
     },
 
     /**
@@ -64,14 +91,17 @@ export function createStaffRepository(db) {
     async createSession(staffId, { userAgent = '' } = {}) {
       const token = randomBytes(32).toString('base64url')
       const now = new Date()
-      await sessions.insertOne({
-        _id: hashToken(token),
-        staffId,
-        userAgent: String(userAgent).slice(0, 300),
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt: new Date(now.getTime() + SESSION_LIFETIME_MS),
-      })
+      // Expired sessions are useless; clearing them here keeps the table small.
+      await sql`delete from ${sessions} where expires_at <= ${now}`
+      await sql`
+        insert into ${sessions} ${sql({
+          id: hashToken(token),
+          staff_id: staffId,
+          user_agent: String(userAgent ?? '').slice(0, 300),
+          created_at: now,
+          last_seen_at: now,
+          expires_at: new Date(now.getTime() + SESSION_LIFETIME_MS),
+        })}`
       return token
     },
 
@@ -81,31 +111,36 @@ export function createStaffRepository(db) {
      */
     async findSession(token) {
       if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null
-      const session = await sessions.findOne({ _id: hashToken(token) })
       const now = Date.now()
-      if (!session || session.expiresAt.getTime() <= now) return null
-
-      const member = await staff.findOne({ _id: session.staffId, active: true }, { projection: { passwordHash: 0 } })
-      if (!member) return null
+      const [row] = await sql`
+        select m.*, s.id as session_id, s.last_seen_at as session_last_seen_at
+        from ${sessions} s join ${staff} m on m.id = s.staff_id
+        where s.id = ${hashToken(token)} and s.expires_at > ${new Date(now)} and m.active`
+      if (!row) return null
 
       let refreshed = false
-      if (now - session.lastSeenAt.getTime() > SESSION_REFRESH_AFTER_MS) {
-        await sessions.updateOne(
-          { _id: session._id },
-          { $set: { lastSeenAt: new Date(now), expiresAt: new Date(now + SESSION_LIFETIME_MS) } },
-        )
+      if (now - row.session_last_seen_at.getTime() > SESSION_REFRESH_AFTER_MS) {
+        await sql`
+          update ${sessions} set last_seen_at = ${new Date(now)}, expires_at = ${new Date(now + SESSION_LIFETIME_MS)}
+          where id = ${row.session_id}`
         refreshed = true
       }
-      return { staff: member, refreshed }
+      return { staff: toMember(row), refreshed }
     },
 
-    deleteSession(token) {
-      if (typeof token !== 'string') return null
-      return sessions.deleteOne({ _id: hashToken(token) })
+    async deleteSession(token) {
+      if (typeof token !== 'string') return
+      await sql`delete from ${sessions} where id = ${hashToken(token)}`
     },
   }
 }
 
-export function toObjectId(value) {
-  return typeof value === 'string' && /^[a-f0-9]{24}$/i.test(value) ? new ObjectId(value) : null
+const RECORD_ID_PATTERN = /^(?:[a-f0-9]{24}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i
+
+/**
+ * A record id from a URL, or null when it cannot be one: a UUID, or a 24-character MongoDB id
+ * kept by records imported from the earlier MongoDB version.
+ */
+export function toRecordId(value) {
+  return typeof value === 'string' && RECORD_ID_PATTERN.test(value) ? value.toLowerCase() : null
 }
