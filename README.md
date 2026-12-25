@@ -59,6 +59,7 @@ staff keep their passwords. Anything already in Postgres is skipped, so it is sa
 | --- | --- |
 | `npm run dev` | Development server with hot reload (restart after changing `server/`) |
 | `npm run build` | Build the frontend into `dist/` |
+| `npm run build:vercel` | Build for Vercel (used by Vercel itself; moves the page template out of `dist/`) |
 | `npm start` | Production server |
 | `npm run db:seed` | Load the sample invitations (`-- --overwrite` replaces existing ones) |
 | `npm run db:import-mongo` | One-time copy from the earlier MongoDB version (`-- --dry-run` to preview) |
@@ -113,6 +114,7 @@ button, with nothing of YouTube shown. Keep in mind:
 ## Project structure
 
 ```
+api/            Vercel entry point (see vercel.json)
 server/         Express server
   routes/       Guest API, admin API and HTML pages
   lib/          Content rules, security, media and YouTube helpers
@@ -129,13 +131,33 @@ scripts/        Placeholder generators
 
 ## Deployment
 
-Use any host that runs a long-lived Node process (Render, Railway, Fly.io, a VPS); static-only hosts will
-not work.
+### Vercel
+
+`vercel.json` is ready: Vercel's CDN serves the built files, and one serverless function (`api/index.js`)
+runs the server for pages and the API.
+
+1. In Vercel, **Add New → Project** and import the GitHub repository. Keep the settings from `vercel.json`
+   (no framework preset; build `npm run build:vercel`; output `dist`).
+2. Under **Environment Variables**, add:
+   - `DATABASE_URL`: the Supabase **Transaction pooler** URI (same as the Session pooler one, but port
+     `6543`), the pooler meant for serverless.
+   - `CLOUDINARY_URL` (or the three `CLOUDINARY_*` values) for uploads.
+   - `PUBLIC_SITE_URL` only for a custom domain; otherwise the production address is used automatically.
+3. Deploy. Functions run in London (`lhr1` in `vercel.json`), next to a Supabase project in `eu-west-2`;
+   change it if your database is elsewhere.
+4. Create staff accounts from your computer with `npm run staff -- create …` while `.env` points at the
+   same database.
+
+Vercel's Hobby plan is for non-commercial use only; invitations made for paying clients need the Pro plan.
+
+### Other hosts
+
+Any host that runs a long-lived Node process works too (Render, Railway, Fly.io, a VPS):
 
 1. Build with `npm ci && npm run build`, start with `npm start`.
-2. Set `DATABASE_URL`, `PUBLIC_SITE_URL`, `TRUST_PROXY=1` behind a proxy, and `CLOUDINARY_URL` for uploads.
+2. Set `DATABASE_URL` (Session pooler), `PUBLIC_SITE_URL`, `TRUST_PROXY=1` behind a proxy, and
+   `CLOUDINARY_URL` for uploads.
 3. Point the health check at `GET /api/health`.
-4. Create the first admin with `npm run staff -- create …` against the production database.
 
 Serve the site over https. Supabase's free plan pauses a project after about a week without activity, and
 invitations stop opening until it is restored from the dashboard; use a paid plan for live invitations.
@@ -144,7 +166,8 @@ invitations stop opening until it is restored from the dashboard; use a paid pla
 
 - Only wedding invitations so far; other events (housewarming, birthday and more) are planned.
 - Cloudinary uploads were tested against a simulation; upload one real photo to confirm.
-- The database code was tested against a local Postgres, not yet against Supabase itself.
+- The Vercel set-up was tested with a local stand-in for Vercel, not on Vercel itself.
+- On Vercel, the limit on repeated wrong passwords is kept per server instance, so it is looser.
 - A replaced photo stays in Cloudinary until its invitation is deleted.
 - There is no staff-management screen yet; use `npm run staff`.
 - The sample photos, music and WhatsApp numbers are placeholders. The bundled music is an original

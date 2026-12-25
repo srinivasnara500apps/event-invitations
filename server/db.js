@@ -16,6 +16,15 @@ export function isValidSchemaName(name) {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
+/** Supabase's transaction pooler (port 6543), the one meant for serverless hosts such as Vercel. */
+function isTransactionPooler(databaseUrl) {
+  try {
+    return new URL(databaseUrl).port === '6543'
+  } catch {
+    return false
+  }
+}
+
 /** Encrypted connections everywhere except this computer, unless the URL says otherwise (?sslmode=…). */
 function sslOption(databaseUrl) {
   try {
@@ -38,6 +47,16 @@ export async function ensureSchema(sql, schema) {
   const weddings = sql(`${schema}.weddings`)
   const staff = sql(`${schema}.staff`)
   const sessions = sql(`${schema}.sessions`)
+
+  // Usually everything exists already: one quick look instead of a dozen statements on every start
+  // (a serverless host starts often). Row level security is switched on last, so it being on for all
+  // three tables means the earlier steps ran too.
+  const [{ ready }] = await sql`
+    select count(*) = 3 as ready
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = ${schema} and c.relkind = 'r' and c.relrowsecurity
+      and c.relname in ('weddings', 'staff', 'sessions')`
+  if (ready) return
 
   await sql`create schema if not exists ${s}`
 
@@ -94,7 +113,7 @@ export async function ensureSchema(sql, schema) {
  * paused database is reported at start-up instead of on the first guest request.
  * @returns {{ sql, schema, ping: () => Promise<void>, close: () => Promise<void> }}
  */
-export async function connectToDatabase({ databaseUrl, databaseSchema = DEFAULT_SCHEMA }) {
+export async function connectToDatabase({ databaseUrl, databaseSchema = DEFAULT_SCHEMA, poolSize = 5 }) {
   if (!isValidSchemaName(databaseSchema)) throw new Error(`Invalid database schema name "${databaseSchema}".`)
 
   const sql = postgres(databaseUrl, {
@@ -103,9 +122,13 @@ export async function connectToDatabase({ databaseUrl, databaseSchema = DEFAULT_
     ssl: sslOption(databaseUrl),
     // Small pool: Supabase's session pooler allows only ~15 connections per project on small plans,
     // shared with every other app using that project. Idle connections are handed back after a minute.
-    max: 5,
+    max: poolSize,
     connect_timeout: 10,
     idle_timeout: 60,
+    // A backstop for a database or pooler that stops answering: the query fails instead of hanging.
+    query_timeout: 30,
+    // Older versions of Supabase's transaction pooler hang on pipelined queries; send one at a time there.
+    ...(isTransactionPooler(databaseUrl) ? { max_pipeline: 1 } : {}),
     onnotice: () => {},
     connection: { application_name: 'event-invitations' },
   })
@@ -140,6 +163,8 @@ const UNAVAILABLE_CODES = new Set([
   'CONNECTION_CLOSED',
   'CONNECTION_ENDED',
   'CONNECTION_DESTROYED',
+  'QUERY_TIMEOUT',
+  'QUEUE_TIMEOUT',
   '57P01', // admin shutdown
   '57P02', // crash shutdown
   '57P03', // cannot connect now (starting up, or a paused Supabase project waking)

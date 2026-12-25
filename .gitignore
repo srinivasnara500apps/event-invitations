@@ -12,3 +12,7 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+
+# Vercel
+.vercel
+dist-server
