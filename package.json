@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node server/index.js --dev",
     "build": "vite build",
+    "build:vercel": "vite build && node scripts/prepare-vercel.mjs",
     "start": "node server/index.js",
     "db:seed": "node server/scripts/seed.js",
     "db:import-mongo": "node server/scripts/importFromMongo.js",
