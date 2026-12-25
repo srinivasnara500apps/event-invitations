@@ -15,6 +15,7 @@ import {
   sanitize,
   text,
 } from './schema.js'
+import { DEFAULT_EVENT_TYPE, EVENT_TYPES, eventTypeOf } from './eventTypes.js'
 
 export { isIsoDateTime }
 
@@ -26,8 +27,10 @@ export { isIsoDateTime }
  */
 export const WEDDING_STATUSES = Object.freeze(['draft', 'review', 'published', 'archived'])
 
-export const GALLERY_CATEGORIES = Object.freeze(['couple', 'bride', 'groom', 'prewedding', 'family'])
-export const FUNCTION_ICONS = Object.freeze(['turmeric', 'henna', 'umbrella', 'kalash', 'diya'])
+/** `event` ("Highlights") suits every type; the others are for weddings only. */
+export const GALLERY_CATEGORIES = Object.freeze(['couple', 'bride', 'groom', 'prewedding', 'family', 'event'])
+const WEDDING_ONLY_CATEGORIES = new Set(['couple', 'bride', 'groom', 'prewedding'])
+export const FUNCTION_ICONS = Object.freeze(['turmeric', 'henna', 'umbrella', 'kalash', 'diya', 'cake', 'gift', 'bell', 'home'])
 
 const short = (options) => text({ max: 120, ...options })
 const medium = (options) => text({ max: 300, ...options })
@@ -64,128 +67,173 @@ const person = object(
     hometown: short(),
     photo: object({ src: link({ required: true, secure: true }), alt: medium() }),
   },
-  { required: true },
 )
 
+/**
+ * Who a non-wedding invitation is for: the birthday person, the family moving in, the temple,
+ * or the honourees of another occasion, with the occasion's name.
+ */
+const host = object({
+  title: short(),
+  titleTelugu: short(),
+  prefix: short(),
+  displayName: text({ max: 80, required: true }),
+  nameTelugu: short(),
+  tagline: medium(),
+  relation: short(),
+  family: medium(),
+  about: paragraph(800),
+  photo: object({ src: link({ required: true, secure: true }), alt: medium() }),
+})
+
+const REQUIRED = 'This field is required.'
+
 /** Every field the invitation can show. Anything not listed here is dropped when saving. */
-export const weddingContentRule = object(
-  {
-    locale: text({ max: 20, pattern: /^[a-z]{2,3}(?:-[A-Z]{2})?$/, patternMessage: 'Use a locale such as en-IN.' }),
-    timeZone: timeZone(),
-    timeZoneLabel: text({ max: 12 }),
+const contentShape = {
+  eventType: oneOf(EVENT_TYPES, { fallback: DEFAULT_EVENT_TYPE }),
+  locale: text({ max: 20, pattern: /^[a-z]{2,3}(?:-[A-Z]{2})?$/, patternMessage: 'Use a locale such as en-IN.' }),
+  timeZone: timeZone(),
+  timeZoneLabel: text({ max: 12 }),
 
-    meta: object({
-      title: short(),
-      description: medium(),
-      image: object({ src: link({ required: true, secure: true }), width: pixels(), height: pixels(), alt: medium() }),
-    }),
-    entrance: object({ welcomeTelugu: short(), heading: medium(), cta: short() }),
-    blessings: object({ deityTelugu: short(), deity: short(), auspiciousTelugu: short(), auspicious: short() }),
-    slokam: object({
-      title: short(),
-      telugu: lines({ max: 8 }),
-      transliteration: lines({ max: 8 }),
-      meaning: paragraph(800),
-    }),
-    invitation: object({ titleTelugu: short(), title: short(), intro: paragraph(800) }),
+  meta: object({
+    title: short(),
+    description: medium(),
+    image: object({ src: link({ required: true, secure: true }), width: pixels(), height: pixels(), alt: medium() }),
+  }),
+  entrance: object({ welcomeTelugu: short(), heading: medium(), cta: short() }),
+  blessings: object({
+    deityTelugu: short(),
+    deity: short(),
+    auspiciousTelugu: short(),
+    auspicious: short(),
+    /** Shown in place of the Lord Ganesha drawing (or the occasion's emblem): a deity, a family deity. */
+    image: object({ src: link({ required: true, secure: true }), alt: medium() }),
+  }),
+  slokam: object({
+    title: short(),
+    telugu: lines({ max: 8 }),
+    transliteration: lines({ max: 8 }),
+    meaning: paragraph(800),
+  }),
+  invitation: object({ titleTelugu: short(), title: short(), intro: paragraph(800) }),
 
-    groom: person,
-    bride: person,
+  // A wedding has a groom and a bride; every other type has a host.
+  groom: person,
+  bride: person,
+  host,
 
-    muhurtham: object(
-      {
-        label: short(),
-        labelTelugu: short(),
-        datetime: isoDateTime({ required: true }),
-        durationMinutes: number({ integer: true, min: 5, max: 1440 }),
-        lagnam: short(),
-        samvatsaram: short(),
-        ritual: medium(),
-        note: paragraph(600),
-        mantra: object({ telugu: lines({ max: 8 }), meaning: paragraph(600) }),
-      },
-      { required: true },
-    ),
+  muhurtham: object(
+    {
+      label: short(),
+      labelTelugu: short(),
+      datetime: isoDateTime({ required: true }),
+      durationMinutes: number({ integer: true, min: 5, max: 1440 }),
+      lagnam: short(),
+      samvatsaram: short(),
+      ritual: medium(),
+      note: paragraph(600),
+      mantra: object({ telugu: lines({ max: 8 }), meaning: paragraph(600) }),
+    },
+    { required: true },
+  ),
 
-    functions: list(
-      refine(
-        object({
-          id: itemId(),
-          name: short({ required: true }),
-          nameTelugu: short(),
-          icon: oneOf(FUNCTION_ICONS),
-          highlight: boolean(),
-          start: isoDateTime({ required: true }),
-          end: isoDateTime(),
-          venue: medium(),
-          description: paragraph(800),
-          dressCode: short(),
-        }),
-        (fn, path, ctx) => {
-          if (fn.end && Date.parse(fn.end) < Date.parse(fn.start)) {
-            ctx.error([...path, 'end'], 'The end must be after the start.')
-          }
-        },
-      ),
-      { max: 20, label: 'functions' },
-    ),
-
-    venue: object({
-      name: medium({ required: true }),
-      addressLines: lines({ max: 4 }),
-      landmark: medium(),
-      coordinates: object({
-        lat: number({ min: -90, max: 90, required: true }),
-        lng: number({ min: -180, max: 180, required: true }),
-      }),
-      showMapPreview: boolean(),
-      mapsUrl: link(),
-      directionsUrl: link(),
-      // Shown in an iframe on the invitation, so only Google Maps embeds are accepted.
-      mapEmbedUrl: link({ hosts: ['google.com'], secure: true }),
-      notes: lines({ max: 6, lineMax: 300 }),
-    }),
-
-    gallery: list(
+  functions: list(
+    refine(
       object({
         id: itemId(),
-        category: oneOf(GALLERY_CATEGORIES, { fallback: 'couple' }),
-        src: link({ required: true, secure: true }),
-        thumb: link({ secure: true }),
-        alt: medium(),
-        caption: medium(),
-        width: pixels(),
-        height: pixels(),
+        name: short({ required: true }),
+        nameTelugu: short(),
+        icon: oneOf(FUNCTION_ICONS),
+        highlight: boolean(),
+        start: isoDateTime({ required: true }),
+        end: isoDateTime(),
+        venue: medium(),
+        description: paragraph(800),
+        dressCode: short(),
       }),
-      { max: 60, label: 'photos' },
+      (fn, path, ctx) => {
+        if (fn.end && Date.parse(fn.end) < Date.parse(fn.start)) {
+          ctx.error([...path, 'end'], 'The end must be after the start.')
+        }
+      },
     ),
+    { max: 20, label: 'functions' },
+  ),
 
-    familyMessage: object({
-      heading: short(),
-      headingTelugu: short(),
-      message: paragraph(1500),
-      hosts: list(object({ side: short(), names: lines({ max: 6, lineMax: 120 }), place: short() }), {
-        max: 6,
-        label: 'host families',
-      }),
-      compliments: medium(),
+  venue: object({
+    name: medium({ required: true }),
+    addressLines: lines({ max: 4 }),
+    landmark: medium(),
+    coordinates: object({
+      lat: number({ min: -90, max: 90, required: true }),
+      lng: number({ min: -180, max: 180, required: true }),
     }),
+    showMapPreview: boolean(),
+    mapsUrl: link(),
+    directionsUrl: link(),
+    // Shown in an iframe on the invitation, so only Google Maps embeds are accepted.
+    mapEmbedUrl: link({ hosts: ['google.com'], secure: true }),
+    notes: lines({ max: 6, lineMax: 300 }),
+  }),
 
-    rsvp: object({
-      heading: short(),
-      message: paragraph(800),
-      deadline: isoDateTime(),
-      contacts: list(
-        object({ id: itemId(), label: short({ required: true }), name: short(), whatsapp: phone({ required: true }) }),
-        { max: 6, label: 'RSVP contacts' },
-      ),
+  gallery: list(
+    object({
+      id: itemId(),
+      // Filled in by sanitizeWeddingContent when empty, as the default depends on the event type.
+      category: oneOf(GALLERY_CATEGORIES),
+      src: link({ required: true, secure: true }),
+      thumb: link({ secure: true }),
+      alt: medium(),
+      caption: medium(),
+      width: pixels(),
+      height: pixels(),
     }),
+    { max: 60, label: 'photos' },
+  ),
 
-    closing: object({ telugu: paragraph(500), translation: paragraph(500), signoff: short(), hashtag: text({ max: 60 }) }),
+  familyMessage: object({
+    heading: short(),
+    headingTelugu: short(),
+    message: paragraph(1500),
+    hosts: list(object({ side: short(), names: lines({ max: 6, lineMax: 120 }), place: short() }), {
+      max: 6,
+      label: 'host families',
+    }),
+    compliments: medium(),
+  }),
 
-    music: object({ src: link({ required: true, secure: true }), title: short(), volume: number({ min: 0, max: 1 }) }),
+  rsvp: object({
+    heading: short(),
+    message: paragraph(800),
+    deadline: isoDateTime(),
+    contacts: list(
+      object({ id: itemId(), label: short({ required: true }), name: short(), whatsapp: phone({ required: true }) }),
+      { max: 6, label: 'RSVP contacts' },
+    ),
+  }),
+
+  closing: object({ telugu: paragraph(500), translation: paragraph(500), signoff: short(), hashtag: text({ max: 60 }) }),
+
+  music: object({ src: link({ required: true, secure: true }), title: short(), volume: number({ min: 0, max: 1 }) }),
+}
+
+/** Top-level fields in page order, so problems are listed (and the first one focused) in that order. */
+const FIELD_ORDER = Object.keys(contentShape)
+
+export const weddingContentRule = refine(
+  object(contentShape, { required: true }),
+  (content, path, ctx) => {
+    // Names already reported inside a half-filled person or host are not reported twice, and an
+    // unknown event type (already reported) has no names to check.
+    if (!content.eventType) return
+    if (content.eventType === 'wedding') {
+      for (const who of ['groom', 'bride']) {
+        if (!content[who]) ctx.error([...path, who, 'displayName'], REQUIRED)
+      }
+    } else if (!content.host) {
+      ctx.error([...path, 'host', 'displayName'], REQUIRED)
+    }
   },
-  { required: true },
 )
 
 /**
@@ -194,6 +242,17 @@ export const weddingContentRule = object(
  */
 export function sanitizeWeddingContent(input) {
   const { value: content, errors } = sanitize(weddingContentRule, input)
+  // The names are checked last (they depend on the event type); list them where they appear on the page.
+  const position = (error) => FIELD_ORDER.indexOf(error.path.split('.')[0])
+  errors.sort((a, b) => position(a) - position(b))
+  if (content?.gallery) {
+    const wedding = content.eventType === 'wedding'
+    content.gallery = content.gallery.map((photo) => {
+      if (wedding) return photo.category ? photo : { ...photo, category: 'couple' }
+      // "Bride" or "Couple" tabs make no sense on a birthday, so those photos become highlights.
+      return photo.category && !WEDDING_ONLY_CATEGORIES.has(photo.category) ? photo : { ...photo, category: 'event' }
+    })
+  }
   return { content: content ?? {}, errors }
 }
 
@@ -215,75 +274,16 @@ export function sanitizeRecordDetails(input) {
  */
 export function toPublicWedding(record) {
   if (!record || record.content === null || typeof record.content !== 'object') return null
-  return { ...record.content, slug: record.slug }
+  const content = { ...record.content }
+  // Names kept from before the event type was changed are not sent to guests.
+  if (eventTypeOf(content) === 'wedding') {
+    delete content.host
+  } else {
+    delete content.groom
+    delete content.bride
+  }
+  return { ...content, slug: record.slug }
 }
 
-/**
- * Starting content for a new wedding: the traditional texts every invitation shares, ready to edit.
- * Couple-specific sections (functions, venue, photos, RSVP contacts) start empty and stay hidden until filled.
- */
-export function createWeddingContent({ groomName, brideName, datetime, timeZone = 'Asia/Kolkata' }) {
-  return {
-    locale: 'en-IN',
-    timeZone,
-    timeZoneLabel: timeZone === 'Asia/Kolkata' ? 'IST' : '',
-    entrance: {
-      welcomeTelugu: 'శుభ స్వాగతం',
-      heading: 'A Beautiful Celebration Awaits You',
-      cta: 'Tap to Open the Invitation',
-    },
-    blessings: {
-      deityTelugu: 'శ్రీ గణేశాయ నమః',
-      deity: 'Sri Ganeshaya Namaha',
-      auspiciousTelugu: 'శ్రీరస్తు  ॥  శుభమస్తు  ॥  అవిఘ్నమస్తు',
-      auspicious: 'Srirastu · Subhamastu · Avighnamastu',
-    },
-    slokam: {
-      title: 'Ganesha Prarthana',
-      telugu: ['వక్రతుండ మహాకాయ', 'సూర్యకోటి సమప్రభ ।', 'నిర్విఘ్నం కురు మే దేవ', 'సర్వకార్యేషు సర్వదా ॥'],
-      transliteration: ['Vakratunda Mahakaya', 'Suryakoti Samaprabha', 'Nirvighnam Kuru Me Deva', 'Sarvakaryeshu Sarvada'],
-      meaning:
-        'O Lord of the curved trunk and mighty form, radiant as a million suns, remove every obstacle from all our endeavours, always.',
-    },
-    invitation: {
-      titleTelugu: 'శుభలేఖ',
-      title: 'Wedding Invitation',
-      intro:
-        'With the blessings of the Almighty and the love of our elders, we joyfully request the honour of your presence at the auspicious wedding of',
-    },
-    groom: { prefix: 'Chi.', displayName: groomName, relation: 'Son of' },
-    bride: { prefix: 'Chi. La. Sow.', displayName: brideName, relation: 'Daughter of' },
-    muhurtham: {
-      label: 'Sumuhurtham',
-      labelTelugu: 'సుముహూర్తం',
-      datetime,
-      durationMinutes: 120,
-      ritual: 'Jeelakarra Bellam & Mangalya Dharana',
-      mantra: {
-        telugu: ['మాంగల్యం తంతునానేన', 'మమ జీవన హేతునా ।', 'కంఠే బధ్నామి సుభగే', 'త్వం జీవ శరదాం శతమ్ ॥'],
-        meaning:
-          'With this sacred thread, the very reason of my life, I bind us together. O auspicious one, may you live a hundred autumns.',
-      },
-    },
-    functions: [],
-    gallery: [],
-    familyMessage: {
-      heading: 'With Love & Blessings',
-      headingTelugu: 'ఆత్మీయ ఆహ్వానం',
-      message:
-        'Our families are joining together in joy. Your presence and blessings will make this sacred day complete, so please come, celebrate with us, and bless the couple as they begin their life together.',
-      compliments: 'With best compliments from near & dear relatives and friends',
-    },
-    rsvp: {
-      heading: 'Kindly RSVP',
-      message: 'Let us know if you can join us, so we can welcome you and your family properly.',
-      contacts: [],
-    },
-    closing: {
-      telugu: 'సకుటుంబ సపరివార సమేతంగా విచ్చేసి వధూవరులను ఆశీర్వదించగలరు',
-      translation: 'We request you to come with your family and bless the bride and groom.',
-      signoff: 'Awaiting your gracious presence',
-    },
-    music: { src: '/audio/mangala-vadyam-placeholder.mp3', title: 'Mangala Vadyam', volume: 0.55 },
-  }
-}
+// Starting texts for new invitations live in their own module, so the admin panel can use them too.
+export { createEventContent, createWeddingContent } from './startingTexts.js'

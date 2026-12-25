@@ -7,6 +7,8 @@ import SectionHeading from '@/components/ui/SectionHeading.vue'
 const props = defineProps({
   target: { type: String, required: true },
   durationMinutes: { type: Number, default: 120 },
+  /** Wording for the event type (src/config/eventThemes.js). */
+  theme: { type: Object, required: true },
 })
 
 const { parts, isComplete } = useCountdown(() => props.target)
@@ -27,7 +29,7 @@ const units = computed(() => [
 <template>
   <section class="bg-ivory-200 px-6 py-16 sm:py-20" aria-labelledby="countdown-title">
     <div class="mx-auto max-w-xl text-center">
-      <SectionHeading heading-id="countdown-title" eyebrow="Every moment brings us closer" title="Countdown to the Muhurtham" />
+      <SectionHeading heading-id="countdown-title" :eyebrow="theme.countdownEyebrow" :title="theme.countdownTitle" />
 
       <div v-if="!isComplete" class="mt-10 grid grid-cols-4 gap-2.5 sm:gap-4" role="timer" aria-live="off" data-reveal="fade-up">
         <div v-for="unit in units" :key="unit.key" class="count-tile" :data-countdown-unit="unit.key">
@@ -37,11 +39,9 @@ const units = computed(() => [
       </div>
 
       <div v-else class="mt-10 rounded-2xl border border-gold-500/50 bg-ivory-50 px-6 py-8" role="status" data-reveal="zoom">
-        <p lang="te" class="text-2xl text-maroon-700">శుభమస్తు</p>
-        <p v-if="isCeremonyOver" class="mt-2 text-lg text-ink">
-          The couple are now happily married. Thank you for your love and blessings!
-        </p>
-        <p v-else class="mt-2 text-lg text-ink">The auspicious moment has arrived. Welcome to the celebration!</p>
+        <p lang="te" class="text-2xl text-maroon-700">{{ theme.countdownArrivedTelugu }}</p>
+        <p v-if="isCeremonyOver" class="mt-2 text-lg text-ink">{{ theme.countdownOver }}</p>
+        <p v-else class="mt-2 text-lg text-ink">{{ theme.countdownArrived }}</p>
       </div>
     </div>
   </section>
@@ -62,7 +62,7 @@ const units = computed(() => [
   box-shadow:
     inset 0 0 0 4px var(--color-ivory-50),
     inset 0 0 0 5px rgb(184 137 59 / 0.3),
-    0 12px 24px -16px rgb(86 16 25 / 0.5);
+    0 12px 24px -16px color-mix(in srgb, var(--color-maroon-800) 50%, transparent);
 }
 
 .count-tile__value {

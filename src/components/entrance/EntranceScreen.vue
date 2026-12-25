@@ -1,17 +1,18 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { gsap } from '@/utils/gsap'
 import { prefersReducedMotion } from '@/utils/motion'
-import WoodenDoor from './WoodenDoor.vue'
-import MangoLeafToran from './MangoLeafToran.vue'
-import MarigoldGarland from './MarigoldGarland.vue'
-import BrassDiya from './BrassDiya.vue'
+import { EVENT_THEMES } from '@/config/eventThemes'
+import { DEFAULT_EVENT_TYPE } from '../../../server/lib/eventTypes.js'
+import DoorLeaf from './DoorLeaf.vue'
+import { ENTRANCE_SCENES, sideProps } from './scenes'
 import OrnamentDivider from '@/components/ui/OrnamentDivider.vue'
 
 /**
- * Full-screen traditional entrance: carved doors under a mango-leaf thoranam, marigold strings,
- * lit diyas and a turmeric-and-kumkum threshold. One tap opens the doors in 3D and hands over
- * to the invitation.
+ * Full-screen entrance, dressed for the event type (see ./scenes.js): carved wedding doors under a
+ * mango-leaf thoranam, a new home's door between banana plants, temple gates under a gopuram, a
+ * birthday present with balloons, or grand ivory doors with flowers and fairy lights.
+ * One tap opens the doors in 3D and hands over to the invitation.
  *
  * Events:
  *  - `open-start`: emitted synchronously inside the tap, so the parent can start audio (iOS requires a gesture).
@@ -19,11 +20,18 @@ import OrnamentDivider from '@/components/ui/OrnamentDivider.vue'
  *  - `opened`: the animation has finished and the entrance can be removed.
  */
 const props = defineProps({
+  /** One of EVENT_TYPES (server/lib/eventTypes.js). */
+  eventType: { type: String, default: DEFAULT_EVENT_TYPE },
   welcomeTelugu: { type: String, default: '' },
   heading: { type: String, default: 'A Beautiful Celebration Awaits You' },
   cta: { type: String, default: 'Tap to Open the Invitation' },
-  coupleNames: { type: String, default: '' },
+  /** The couple's or the host's names, shown under the heading. */
+  names: { type: String, default: '' },
 })
+
+const type = computed(() => (ENTRANCE_SCENES[props.eventType] ? props.eventType : DEFAULT_EVENT_TYPE))
+const scene = computed(() => ENTRANCE_SCENES[type.value])
+const label = computed(() => EVENT_THEMES[type.value].entranceLabel)
 
 const emit = defineEmits(['open-start', 'reveal', 'opened'])
 
@@ -65,9 +73,12 @@ function buildOpeningTimeline(tl) {
   const q = gsap.utils.selector(root.value)
 
   tl.to(q('[data-entrance-cta]'), { autoAlpha: 0, y: 14, duration: 0.35, ease: 'power2.in' })
-    // A quick rattle of the brass rings, as if someone knocked.
-    .to(q('[data-door-ring]'), { rotation: 16, svgOrigin: '122 267', duration: 0.09, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0)
-    .to(q('[data-entrance-header]'), { autoAlpha: 0, y: -24, duration: 0.8, ease: 'power2.in' }, 0.15)
+  // A quick rattle of the knockers, as if someone knocked (not every door design has one).
+  const rings = q('[data-door-ring]')
+  if (rings.length) {
+    tl.to(rings, { rotation: 16, svgOrigin: '122 267', duration: 0.09, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0)
+  }
+  tl.to(q('[data-entrance-header]'), { autoAlpha: 0, y: -24, duration: 0.8, ease: 'power2.in' }, 0.15)
     .addLabel('open', 0.4)
     // Doors swing inwards, away from the guest, as a home welcomes its visitors.
     .to(q('[data-door="left"]'), { rotationY: 104, duration: 2.2, ease: 'power3.inOut' }, 'open')
@@ -124,8 +135,8 @@ function open() {
   <section
     ref="root"
     class="entrance"
-    :class="{ 'is-opening': state !== 'idle' }"
-    aria-label="Wedding invitation entrance"
+    :class="[`entrance--${type}`, { 'is-opening': state !== 'idle' }]"
+    :aria-label="label"
     @click="open"
   >
     <div class="entrance__ambient" aria-hidden="true" />
@@ -133,38 +144,63 @@ function open() {
     <header class="entrance__header" data-entrance-header>
       <p v-if="welcomeTelugu" lang="te" class="entrance__welcome" data-entrance-intro>{{ welcomeTelugu }}</p>
       <h1 class="entrance__heading" data-entrance-intro>{{ heading }}</h1>
-      <p v-if="coupleNames" class="entrance__names" data-entrance-intro>{{ coupleNames }}</p>
+      <p v-if="names" class="entrance__names" data-entrance-intro>{{ names }}</p>
       <OrnamentDivider class="mx-auto mt-1 text-gold-400/80" data-entrance-intro />
     </header>
 
     <div class="entrance__stage" data-entrance-stage aria-hidden="true">
-      <div class="door-frame">
-        <div class="door-frame__lintel">
-          <span class="door-frame__medallion" />
-        </div>
+      <div class="door-scene">
+        <component :is="scene.crown" v-if="scene.crown" class="door-scene__crown" />
 
-        <div class="door-frame__body">
-          <MarigoldGarland class="door-frame__garland door-frame__garland--left" :offset="0" />
-          <MarigoldGarland class="door-frame__garland door-frame__garland--right" :offset="1" />
-
-          <div class="doorway">
-            <div class="doorway__glow" data-doorway-glow />
-            <div class="doorway__rays" data-doorway-rays />
-            <WoodenDoor side="left" />
-            <WoodenDoor side="right" />
-            <span class="doorway__seam" data-door-seam />
+        <div class="door-frame">
+          <div class="door-frame__lintel">
+            <span v-if="scene.mark" lang="te" class="door-frame__mark">{{ scene.mark }}</span>
+            <span v-else class="door-frame__medallion" />
           </div>
 
-          <MangoLeafToran class="door-frame__toran" />
+          <div class="door-frame__body">
+            <template v-if="scene.side">
+              <component :is="scene.side" class="door-frame__side door-frame__side--left" v-bind="sideProps(scene.side, 'left')" />
+              <component :is="scene.side" class="door-frame__side door-frame__side--right" v-bind="sideProps(scene.side, 'right')" />
+            </template>
+
+            <div class="doorway">
+              <div class="doorway__glow" data-doorway-glow />
+              <div class="doorway__rays" data-doorway-rays />
+              <DoorLeaf side="left"><component :is="scene.door" /></DoorLeaf>
+              <DoorLeaf side="right"><component :is="scene.door" /></DoorLeaf>
+              <span class="doorway__seam" data-door-seam />
+            </div>
+
+            <component :is="scene.top" v-if="scene.top" class="door-frame__top" />
+          </div>
+
+          <div class="door-frame__threshold">
+            <span class="door-frame__marks" />
+          </div>
+          <component :is="scene.rangoli" v-if="scene.rangoli" class="door-frame__rangoli" />
+
+          <template v-if="scene.flank">
+            <component :is="scene.flank" class="door-frame__flank door-frame__flank--left" v-bind="sideProps(scene.flank, 'left')" />
+            <component :is="scene.flank" class="door-frame__flank door-frame__flank--right" v-bind="sideProps(scene.flank, 'right')" />
+          </template>
         </div>
 
-        <div class="door-frame__threshold">
-          <span class="door-frame__kumkum" />
-        </div>
+        <component
+          :is="scene.floor"
+          v-if="scene.floor"
+          class="entrance__diya entrance__diya--left"
+          v-bind="sideProps(scene.floor, 'left')"
+          data-entrance-diya
+        />
+        <component
+          :is="scene.floor"
+          v-if="scene.floor"
+          class="entrance__diya entrance__diya--right"
+          v-bind="sideProps(scene.floor, 'right')"
+          data-entrance-diya
+        />
       </div>
-
-      <BrassDiya class="entrance__diya entrance__diya--left" data-entrance-diya />
-      <BrassDiya class="entrance__diya entrance__diya--right" data-entrance-diya />
     </div>
 
     <div class="entrance__footer" data-entrance-cta>
@@ -197,6 +233,26 @@ function open() {
   --frame-post: clamp(12px, 3.6vw, 18px);
   --lintel-h: clamp(26px, 7.5vw, 38px);
 
+  /* Scene colours: the wedding's carved teak by default, replaced per event type below. */
+  --entrance-bg: #241008;
+  --entrance-light: rgb(255 176 82 / 0.32);
+  --entrance-floor: rgb(140 50 10 / 0.35);
+  --entrance-sky: linear-gradient(180deg, #3a1609 0%, #2a0f07 55%, #1c0904 100%);
+  --entrance-pattern: rgb(255 210 140 / 0.025);
+  --frame-bg:
+    repeating-linear-gradient(180deg, rgb(0 0 0 / 0.12) 0 2px, transparent 2px 9px),
+    linear-gradient(90deg, #3b1d0d, #6a3a1b 20%, #4d2711 50%, #6a3a1b 80%, #3b1d0d);
+  --frame-glow: rgb(255 160 60 / 0.16);
+  --lintel-bg:
+    radial-gradient(circle at 50% 50%, rgb(212 175 95 / 0.55) 0 2px, transparent 2.5px) 0 50% / 18px 100% repeat-x,
+    linear-gradient(180deg, #7a4322, #4e2812 60%, #3a1c0b);
+  --medallion-centre: #8b1e2f;
+  --mark-color: #b3121f;
+  --doorway-bg: #2b1206;
+  --threshold-bg: linear-gradient(180deg, #f6c531, #e0a10c 70%, #b27a06);
+  --threshold-marks: radial-gradient(circle, #b3121f 0 3px, transparent 3.5px) 50% 50% / 24px 100% repeat-x;
+  --flood: radial-gradient(circle at 50% 50%, #fffdf3 0%, #fff4d6 35%, #f6dc9a 60%, #e7bd66 85%, #d4a24a 100%);
+
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -208,7 +264,7 @@ function open() {
   padding: max(1.25rem, env(safe-area-inset-top)) 1rem max(1.25rem, env(safe-area-inset-bottom));
   overflow: hidden;
   color: var(--color-gold-100);
-  background-color: #241008;
+  background-color: var(--entrance-bg);
   cursor: pointer;
   overscroll-behavior: none;
   touch-action: none;
@@ -219,6 +275,113 @@ function open() {
 @supports (height: 100svh) {
   .entrance {
     --door-w: min(78vw, calc((100svh - 300px) * 0.55), 380px);
+  }
+}
+
+/* A new home's turmeric-painted frame, banana plants and kalash. */
+.entrance--housewarming {
+  --door-w: min(62vw, calc((100vh - 300px) * 0.48), 340px);
+  --scene-floor: calc(var(--door-w) * 0.095 + 6px);
+  --entrance-bg: #1d1a08;
+  --entrance-light: rgb(255 200 96 / 0.32);
+  --entrance-floor: rgb(70 100 20 / 0.35);
+  --entrance-sky: linear-gradient(180deg, #302a0e 0%, #221d08 55%, #151204 100%);
+  --entrance-pattern: rgb(255 230 140 / 0.025);
+  --frame-bg:
+    radial-gradient(circle at calc(var(--frame-post) / 2) 50%, #b3121f 0 2.6px, transparent 3px) 0 0 / 100% 30px repeat-y,
+    radial-gradient(circle at calc(100% - var(--frame-post) / 2) 50%, #b3121f 0 2.6px, transparent 3px) 0 0 / 100% 30px repeat-y,
+    linear-gradient(90deg, #c08408, #f2b705 25%, #e0a10c 50%, #f2b705 75%, #c08408);
+  --frame-glow: rgb(255 190 70 / 0.18);
+  --lintel-bg: linear-gradient(180deg, #f6c531, #e0a10c 65%, #b27a06);
+  --mark-color: #b3121f;
+  --doorway-bg: #2a1a06;
+}
+
+/* Temple gates: carved stone, a gopuram above and brass bells. */
+.entrance--temple {
+  --door-w: min(64vw, calc((100vh - 300px) * 0.45), 320px);
+  --entrance-bg: #1e0d04;
+  --entrance-light: rgb(255 150 60 / 0.3);
+  --entrance-floor: rgb(160 60 10 / 0.35);
+  --entrance-sky: linear-gradient(180deg, #2c1306 0%, #1f0d04 55%, #140802 100%);
+  --frame-bg:
+    repeating-linear-gradient(180deg, rgb(0 0 0 / 0.14) 0 2px, transparent 2px 14px),
+    linear-gradient(90deg, #4a4038, #8a7a68 22%, #6b5d50 50%, #8a7a68 78%, #4a4038);
+  --frame-glow: rgb(255 140 50 / 0.18);
+  --lintel-bg:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 2px, transparent 2px 22px),
+    linear-gradient(180deg, #9a8a76, #6b5d50 60%, #4a4038);
+  --mark-color: #f3cf6b;
+  --doorway-bg: #1c0b03;
+  --threshold-bg: linear-gradient(180deg, #9a8a76, #5c5046);
+}
+
+/* A birthday party: a gift-wrapped door, bunting, balloons and presents. */
+.entrance--birthday {
+  --door-w: min(60vw, calc((100vh - 300px) * 0.54), 350px);
+  --entrance-bg: #1a0f2e;
+  --entrance-light: rgb(255 150 205 / 0.28);
+  --entrance-floor: rgb(90 60 170 / 0.4);
+  --entrance-sky:
+    radial-gradient(circle at 18% 22%, rgb(255 255 255 / 0.55) 0 1px, transparent 1.6px) 0 0 / 70px 70px,
+    radial-gradient(circle at 62% 48%, rgb(255 220 120 / 0.5) 0 1px, transparent 1.6px) 0 0 / 90px 90px,
+    linear-gradient(180deg, #2a1748 0%, #1d0f36 55%, #120824 100%);
+  --entrance-pattern: rgb(255 200 240 / 0.02);
+  --frame-bg:
+    repeating-linear-gradient(180deg, #ff8fb3 0 10px, #fff 10px 20px, #7fd3d6 20px 30px, #fff 30px 40px);
+  --frame-glow: rgb(255 150 210 / 0.2);
+  --lintel-bg:
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.7) 0 1.6px, transparent 2px) 0 50% / 16px 100% repeat-x,
+    linear-gradient(180deg, #ff7aa6, #e64980 60%, #c2255c);
+  --medallion-centre: #8f6ee8;
+  --doorway-bg: #22103a;
+  --threshold-bg: repeating-linear-gradient(135deg, #ff5d8f 0 8px, #fff 8px 16px, #3ec1d3 16px 24px, #fff 24px 32px);
+  --threshold-marks: none;
+  --flood: radial-gradient(circle at 50% 50%, #fffafc 0%, #ffeaf3 35%, #f6d6ff 65%, #e2c4f5 100%);
+}
+
+/* Other occasions: ivory and gold under roses, fairy lights and lanterns. */
+.entrance--special {
+  --entrance-bg: #0b1324;
+  --entrance-light: rgb(255 214 140 / 0.26);
+  --entrance-floor: rgb(40 70 140 / 0.4);
+  --entrance-sky: linear-gradient(180deg, #16233f 0%, #0e182f 55%, #070d1c 100%);
+  --entrance-pattern: rgb(200 220 255 / 0.02);
+  --frame-bg: linear-gradient(90deg, #8a6224, #e4c989 22%, #b8893b 50%, #e4c989 78%, #8a6224);
+  --frame-glow: rgb(255 214 140 / 0.16);
+  --lintel-bg:
+    radial-gradient(circle at 50% 50%, rgb(255 250 230 / 0.7) 0 1.6px, transparent 2px) 0 50% / 18px 100% repeat-x,
+    linear-gradient(180deg, #e4c989, #b8893b 60%, #8a6224);
+  --medallion-centre: #1b3159;
+  --doorway-bg: #0d1424;
+  --threshold-bg: linear-gradient(180deg, #f4ecdb, #cbbd9e);
+  --threshold-marks: none;
+}
+
+@supports (height: 100svh) {
+  .entrance--housewarming {
+    --door-w: min(62vw, calc((100svh - 300px) * 0.48), 340px);
+  }
+
+  .entrance--temple {
+    --door-w: min(64vw, calc((100svh - 300px) * 0.45), 320px);
+  }
+
+  .entrance--birthday {
+    --door-w: min(60vw, calc((100svh - 300px) * 0.54), 350px);
+  }
+}
+
+/* Wider screens draw the lintel and posts at full size, so the gopuram needs a slightly shorter door. */
+@media (min-width: 640px) {
+  .entrance--temple {
+    --door-w: min(64vw, calc((100vh - 300px) * 0.39), 320px);
+  }
+
+  @supports (height: 100svh) {
+    .entrance--temple {
+      --door-w: min(64vw, calc((100svh - 300px) * 0.39), 320px);
+    }
   }
 }
 
@@ -235,18 +398,18 @@ function open() {
   animation-play-state: paused !important;
 }
 
-/* Warm lamplight: overhead pool of light, carved-wall lattice and a soft vignette. */
+/* Lamplight: overhead pool of light, a faint lattice and a soft vignette. */
 .entrance__ambient {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 42%, rgb(255 176 82 / 0.32), transparent 70%),
-    radial-gradient(ellipse 120% 70% at 50% 110%, rgb(140 50 10 / 0.35), transparent 70%),
+    radial-gradient(ellipse 70% 55% at 50% 42%, var(--entrance-light), transparent 70%),
+    radial-gradient(ellipse 120% 70% at 50% 110%, var(--entrance-floor), transparent 70%),
     radial-gradient(circle at 50% 50%, transparent 45%, rgb(0 0 0 / 0.6) 100%),
-    repeating-linear-gradient(45deg, rgb(255 210 140 / 0.025) 0 1px, transparent 1px 26px),
-    repeating-linear-gradient(-45deg, rgb(255 210 140 / 0.025) 0 1px, transparent 1px 26px),
-    linear-gradient(180deg, #3a1609 0%, #2a0f07 55%, #1c0904 100%);
+    repeating-linear-gradient(45deg, var(--entrance-pattern) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(-45deg, var(--entrance-pattern) 0 1px, transparent 1px 26px),
+    var(--entrance-sky);
   animation: lamp-breathe 6s ease-in-out infinite;
 }
 
@@ -306,27 +469,40 @@ function open() {
   will-change: transform;
 }
 
+.door-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Room below the threshold for a rangoli; floor items still stand on the threshold. */
+  padding-bottom: var(--scene-floor, 0px);
+}
+
+.door-scene__crown {
+  /* The frame's width (door + both posts) plus overhang; a percentage here would fall back to the SVG's own size. */
+  width: calc(var(--door-w) + var(--frame-post) * 5.2);
+  max-width: none;
+  margin-bottom: -2px;
+}
+
 .door-frame {
   position: relative;
   padding: 0 var(--frame-post);
   border-radius: 6px 6px 0 0;
-  background:
-    repeating-linear-gradient(180deg, rgb(0 0 0 / 0.12) 0 2px, transparent 2px 9px),
-    linear-gradient(90deg, #3b1d0d, #6a3a1b 20%, #4d2711 50%, #6a3a1b 80%, #3b1d0d);
+  background: var(--frame-bg);
   box-shadow:
     0 0 0 1px rgb(212 175 95 / 0.35),
-    0 0 60px 10px rgb(255 160 60 / 0.16),
+    0 0 60px 10px var(--frame-glow),
     0 30px 50px -20px rgb(0 0 0 / 0.8);
 }
 
 .door-frame__lintel {
   position: relative;
+  z-index: 1;
   height: var(--lintel-h);
   margin: 0 calc(var(--frame-post) * -1.6);
   border-radius: 4px;
-  background:
-    radial-gradient(circle at 50% 50%, rgb(212 175 95 / 0.55) 0 2px, transparent 2.5px) 0 50% / 18px 100% repeat-x,
-    linear-gradient(180deg, #7a4322, #4e2812 60%, #3a1c0b);
+  background: var(--lintel-bg);
   box-shadow:
     inset 0 1px 0 rgb(255 220 160 / 0.25),
     inset 0 -2px 0 rgb(212 175 95 / 0.5),
@@ -342,12 +518,25 @@ function open() {
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background:
-    radial-gradient(circle, #8b1e2f 0 18%, transparent 19%),
+    radial-gradient(circle, var(--medallion-centre) 0 18%, transparent 19%),
     repeating-conic-gradient(from 0deg, #e4c989 0 15deg, #b8893b 15deg 30deg);
   box-shadow:
     0 0 0 2px #6b4915,
     0 0 0 4px #d4af5f,
     0 4px 10px rgb(0 0 0 / 0.5);
+}
+
+/* "శ్రీ" or "ఓం" written on the lintel. */
+.door-frame__mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--lintel-h) * 0.62);
+  line-height: 1;
+  color: var(--mark-color);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
 }
 
 .door-frame__body {
@@ -362,7 +551,7 @@ function open() {
   perspective-origin: 50% 45%;
   /* Clips the light rays to the doorway; children still render in 3D through the parent's perspective. */
   overflow: hidden;
-  background: #2b1206;
+  background: var(--doorway-bg);
   box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.55);
 }
 
@@ -399,6 +588,12 @@ function open() {
   animation: seam-glow 3s ease-in-out infinite;
 }
 
+/* The gift's ribbon already covers the seam. */
+.entrance--birthday .doorway__seam {
+  opacity: 0;
+  animation: none;
+}
+
 @keyframes seam-glow {
   0%,
   100% {
@@ -409,7 +604,8 @@ function open() {
   }
 }
 
-.door-frame__toran {
+/* Toran, bunting or flowers across the top of the doorway. */
+.door-frame__top {
   position: absolute;
   top: -4px;
   left: calc(var(--frame-post) * -1.2);
@@ -418,51 +614,88 @@ function open() {
   filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.4));
 }
 
-.door-frame__garland {
+/* Garlands, bells or lights down the posts. */
+.door-frame__side {
   position: absolute;
   top: 8px;
   bottom: 18%;
   z-index: 2;
 }
 
-.door-frame__garland--left {
+.door-frame__side--left {
   left: calc(var(--frame-post) * -0.5);
   transform: translateX(-50%);
 }
 
-.door-frame__garland--right {
+.door-frame__side--right {
   right: calc(var(--frame-post) * -0.5);
   transform: translateX(50%);
 }
 
-/* Gadapa: the threshold painted with turmeric and dotted with kumkum. */
+/*
+ * Banana plants or balloons tied to the posts. Each box reaches a tenth of the door's width in past
+ * the frame's outer edge, so on a phone the pair still fits inside the screen, and stands in front of
+ * the post so the leaves and bows overlap it.
+ */
+.door-frame__flank {
+  position: absolute;
+  bottom: 0;
+  width: calc(var(--door-w) * 0.3);
+  height: 82%;
+  z-index: 3;
+}
+
+.door-frame__flank--left {
+  right: calc(100% - var(--door-w) * 0.1);
+}
+
+.door-frame__flank--right {
+  left: calc(100% - var(--door-w) * 0.1);
+}
+
+
+/* Gadapa: the threshold, painted with turmeric and dotted with kumkum for most occasions. */
 .door-frame__threshold {
   position: relative;
   height: clamp(12px, 3.4vw, 16px);
   margin: 0 calc(var(--frame-post) * -1.4);
   border-radius: 2px;
-  background: linear-gradient(180deg, #f6c531, #e0a10c 70%, #b27a06);
+  background: var(--threshold-bg);
   box-shadow: 0 6px 14px rgb(0 0 0 / 0.55);
 }
 
-.door-frame__kumkum {
+.door-frame__marks {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, #b3121f 0 3px, transparent 3.5px) 50% 50% / 24px 100% repeat-x;
+  background: var(--threshold-marks);
 }
 
+/* Muggu: a rice-flour pattern drawn on the floor in front of a new home's door (room kept by --scene-floor). */
+.door-frame__rangoli {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: calc(var(--door-w) * 0.95);
+  height: auto;
+  transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  opacity: 0.9;
+}
+
+/* Diyas, kalash, gifts or lanterns at the bottom corners. */
 .entrance__diya {
   position: absolute;
-  bottom: -2px;
+  bottom: calc(var(--scene-floor, 0px) - 2px);
   z-index: 4;
 }
 
 .entrance__diya--left {
-  left: calc(50% - var(--door-w) / 2 - var(--frame-post) * 2.6);
+  left: calc(var(--frame-post) * -1.6);
 }
 
 .entrance__diya--right {
-  right: calc(50% - var(--door-w) / 2 - var(--frame-post) * 2.6);
+  right: calc(var(--frame-post) * -1.6);
 }
 
 /* ---------- Call to action ---------- */
@@ -480,7 +713,7 @@ function open() {
   padding: 0.8rem 1.5rem;
   border: 1px solid rgb(228 201 137 / 0.7);
   border-radius: 999px;
-  background: linear-gradient(180deg, rgb(139 30 47 / 0.9), rgb(86 16 25 / 0.95));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-maroon-500) 90%, transparent), color-mix(in srgb, var(--color-maroon-800) 95%, transparent));
   color: var(--color-gold-100);
   font-family: var(--font-display);
   font-size: clamp(0.68rem, 3vw, 0.8rem);
@@ -519,7 +752,7 @@ function open() {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, #fffdf3 0%, #fff4d6 35%, #f6dc9a 60%, #e7bd66 85%, #d4a24a 100%);
+  background: var(--flood);
 }
 
 @media (max-height: 640px) {

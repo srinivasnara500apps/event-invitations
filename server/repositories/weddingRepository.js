@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { AppError, notFound } from '../lib/errors.js'
 import { SLUG_MAX_LENGTH } from '../lib/slug.js'
+import { DEFAULT_EVENT_TYPE, isEventType } from '../lib/eventTypes.js'
 import { toPublicWedding, WEDDING_STATUSES } from '../lib/weddingContent.js'
 
 /**
@@ -69,8 +70,11 @@ function toSummary(row) {
     id: row.id,
     slug: row.slug,
     status: row.status,
+    eventType: isEventType(row.event_type) ? row.event_type : DEFAULT_EVENT_TYPE,
     groomName: row.groom_name ?? '',
     brideName: row.bride_name ?? '',
+    hostName: row.host_name ?? '',
+    eventTitle: row.event_title ?? '',
     muhurtham: row.muhurtham ?? null,
     timeZone: row.time_zone ?? null,
     clientName: row.client_name ?? '',
@@ -128,6 +132,8 @@ export function createWeddingRepository({ sql, schema }) {
           slug ilike ${pattern}
           or content -> 'groom' ->> 'displayName' ilike ${pattern}
           or content -> 'bride' ->> 'displayName' ilike ${pattern}
+          or content -> 'host' ->> 'displayName' ilike ${pattern}
+          or content -> 'host' ->> 'title' ilike ${pattern}
           or client ->> 'name' ilike ${pattern}
         )`)
       }
@@ -139,6 +145,9 @@ export function createWeddingRepository({ sql, schema }) {
         select id, slug, status, updated_at, updated_by,
           content -> 'groom' ->> 'displayName' as groom_name,
           content -> 'bride' ->> 'displayName' as bride_name,
+          content ->> 'eventType' as event_type,
+          content -> 'host' ->> 'displayName' as host_name,
+          content -> 'host' ->> 'title' as event_title,
           content -> 'muhurtham' ->> 'datetime' as muhurtham,
           content ->> 'timeZone' as time_zone,
           client ->> 'name' as client_name

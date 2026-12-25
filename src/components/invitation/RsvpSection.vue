@@ -13,7 +13,10 @@ import BaseIcon from '@/components/ui/BaseIcon.vue'
  */
 const props = defineProps({
   rsvp: { type: Object, required: true },
-  coupleNames: { type: String, required: true },
+  /** The occasion in a sentence: "the wedding of Sai and Lakshmi", "the 1st Birthday of Aarav". */
+  occasion: { type: String, required: true },
+  /** Placeholder of the message box: "Your wishes for the couple". */
+  notePlaceholder: { type: String, default: 'Your wishes' },
   dateLabel: { type: String, required: true },
   timeZone: { type: String, required: true },
   locale: { type: String, default: 'en-IN' },
@@ -55,7 +58,7 @@ function submit() {
     attending: form.attending,
     guests: form.guests,
     note: form.note,
-    coupleNames: props.coupleNames,
+    occasion: props.occasion,
     dateLabel: props.dateLabel,
   })
   openExternal(buildWhatsAppUrl({ phone: contact.value.whatsapp, message }))
@@ -128,7 +131,7 @@ function submit() {
 
         <div class="field">
           <label :for="fieldId('note')" class="field__label">Blessings or message <span class="font-normal normal-case">(optional)</span></label>
-          <textarea :id="fieldId('note')" v-model="form.note" rows="3" maxlength="300" class="field__input resize-none" placeholder="Your wishes for the couple" />
+          <textarea :id="fieldId('note')" v-model="form.note" rows="3" maxlength="300" class="field__input resize-none" :placeholder="notePlaceholder" />
         </div>
 
         <p v-if="error" :id="fieldId('error')" class="rounded-lg bg-maroon-500/10 px-3 py-2 text-base text-maroon-700" role="alert" data-rsvp-error>
@@ -156,7 +159,7 @@ function submit() {
   border: 1px solid rgb(184 137 59 / 0.45);
   border-radius: 1.25rem;
   background: var(--color-ivory-50);
-  box-shadow: 0 20px 44px -28px rgb(86 16 25 / 0.55);
+  box-shadow: 0 20px 44px -28px color-mix(in srgb, var(--color-maroon-800) 55%, transparent);
 }
 
 .field {
@@ -190,7 +193,7 @@ function submit() {
 .field__input:focus {
   outline: none;
   border-color: var(--color-maroon-500);
-  box-shadow: 0 0 0 3px rgb(139 30 47 / 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-maroon-500) 15%, transparent);
 }
 
 .field__input[aria-invalid='true'] {

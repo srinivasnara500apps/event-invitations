@@ -23,9 +23,9 @@ const patternId = `temple-border-${useId()}`
   >
     <defs>
       <pattern :id="patternId" width="24" height="20" patternUnits="userSpaceOnUse">
-        <rect width="24" height="20" fill="#561019" />
+        <rect width="24" height="20" style="fill: var(--color-maroon-800)" />
         <path d="M0 20 L12 5 L24 20 Z" fill="#b8893b" />
-        <path d="M5 20 L12 11 L19 20 Z" fill="#561019" />
+        <path d="M5 20 L12 11 L19 20 Z" style="fill: var(--color-maroon-800)" />
         <circle cx="12" cy="3" r="1.6" fill="#e4c989" />
         <rect y="18.5" width="24" height="1.5" fill="#e4c989" />
       </pattern>

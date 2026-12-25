@@ -1,23 +1,35 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { gsap } from '@/utils/gsap'
 import { motionQueries } from '@/utils/motion'
 import GaneshaArt from '@/components/ui/GaneshaArt.vue'
+import EventEmblem from '@/components/ui/EventEmblem.vue'
+import BlessingPicture from '@/components/ui/BlessingPicture.vue'
 import CornerFlourish from '@/components/ui/CornerFlourish.vue'
 import BaseIcon from '@/components/ui/BaseIcon.vue'
 import CoupleNames from '@/components/ui/CoupleNames.vue'
 
 /**
- * Opening blessing: Lord Ganesha (remover of obstacles) is invoked first on every Telugu subhalekha.
+ * The top of the invitation. With a blessing, Lord Ganesha (remover of obstacles) is invoked first, as on
+ * every Telugu subhalekha; without one (birthdays and other occasions start without it), the event type's
+ * emblem takes his place. An uploaded picture (`blessings.image`: the temple's deity, a family deity) replaces
+ * the drawing or the emblem. Then the names, the occasion and the date.
  * The intro plays when `active` becomes true, i.e. once the entrance doors have opened.
  */
 const props = defineProps({
-  blessings: { type: Object, required: true },
-  groomName: { type: String, default: '' },
-  brideName: { type: String, default: '' },
+  blessings: { type: Object, default: null },
+  eventType: { type: String, default: 'wedding' },
+  /** The couple (two names) or the host (one). */
+  names: { type: Array, default: () => [] },
+  /** Shown above a host's name: "1st Birthday", "Gruhapravesam". Weddings leave it empty. */
+  occasion: { type: String, default: '' },
   dateLabel: { type: String, default: '' },
   active: { type: Boolean, default: false },
 })
+
+const hasBlessing = computed(() => Boolean(props.blessings?.deity || props.blessings?.deityTelugu))
+const picture = computed(() => (props.blessings?.image?.src ? props.blessings.image : null))
+const pictureAlt = computed(() => picture.value?.alt || props.blessings?.deity || 'Blessing picture')
 
 const root = ref(null)
 let mm = null
@@ -56,18 +68,26 @@ onBeforeUnmount(() => {
     <CornerFlourish position="top-left" class="text-gold-500/70" />
     <CornerFlourish position="top-right" class="text-gold-500/70" />
 
-    <p lang="te" class="text-xl text-maroon-600 sm:text-2xl" data-hero-line>{{ blessings.deityTelugu }}</p>
+    <template v-if="hasBlessing">
+      <p v-if="blessings.deityTelugu" lang="te" class="text-xl text-maroon-600 sm:text-2xl" data-hero-line>{{ blessings.deityTelugu }}</p>
 
-    <GaneshaArt class="my-4 w-48 drop-shadow-[0_10px_18px_rgba(122,85,32,0.25)] sm:w-60" :label="`Lord Ganesha — ${blessings.deity}`" />
+      <BlessingPicture v-if="picture" :src="picture.src" :alt="pictureAlt" class="my-8" />
+      <GaneshaArt v-else class="my-4 w-48 drop-shadow-[0_10px_18px_rgba(122,85,32,0.25)] sm:w-60" :label="blessings.deity ? `Lord Ganesha — ${blessings.deity}` : 'Lord Ganesha'" />
 
-    <p class="font-display text-xs font-semibold tracking-[0.35em] text-gold-600 uppercase" data-hero-line>
-      {{ blessings.deity }}
-    </p>
-    <p lang="te" class="mt-4 text-lg text-maroon-700 sm:text-xl" data-hero-line>{{ blessings.auspiciousTelugu }}</p>
-    <p class="text-sm text-ink-soft italic" data-hero-line>{{ blessings.auspicious }}</p>
+      <p v-if="blessings.deity" class="font-display text-xs font-semibold tracking-[0.35em] text-gold-600 uppercase" data-hero-line>
+        {{ blessings.deity }}
+      </p>
+      <p v-if="blessings.auspiciousTelugu" lang="te" class="mt-4 text-lg text-maroon-700 sm:text-xl" data-hero-line>
+        {{ blessings.auspiciousTelugu }}
+      </p>
+      <p v-if="blessings.auspicious" class="text-sm text-ink-soft italic" data-hero-line>{{ blessings.auspicious }}</p>
+    </template>
+    <BlessingPicture v-else-if="picture" :src="picture.src" :alt="pictureAlt" class="mt-6 mb-4" />
+    <EventEmblem v-else :type="eventType" class="mb-2 w-44 drop-shadow-[0_10px_18px_rgba(122,85,32,0.2)] sm:w-56" />
 
-    <div v-if="groomName && brideName" class="mt-8" data-hero-line>
-      <CoupleNames :groom="groomName" :bride="brideName" class="text-[2.6rem] text-maroon-700 sm:text-5xl" />
+    <div v-if="names.length" class="mt-8" data-hero-line>
+      <p v-if="occasion" class="mb-3 font-display text-sm font-semibold tracking-[0.3em] text-gold-600 uppercase">{{ occasion }}</p>
+      <CoupleNames :names="names" class="text-[2.6rem] text-maroon-700 sm:text-5xl" />
       <p v-if="dateLabel" class="mt-2 font-display text-xs font-semibold tracking-[0.3em] text-gold-600 uppercase">
         {{ dateLabel }}
       </p>

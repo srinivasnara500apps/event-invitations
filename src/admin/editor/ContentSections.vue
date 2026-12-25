@@ -16,12 +16,37 @@ import { newRowId } from '../form'
 import { uploadKey, useUploads } from '../uploads'
 import { optimizeImage } from '../../../server/lib/mediaUrl.js'
 import { COMMON_TIME_ZONES, formatWeddingDate } from '../utils/time'
-import { FUNCTION_ICON_OPTIONS, GALLERY_CATEGORY_OPTIONS } from './sections'
+import { EVENT_GALLERY_CATEGORY_OPTIONS, EVENT_TYPE_COPY, FUNCTION_ICON_OPTIONS, GALLERY_CATEGORY_OPTIONS } from './sections'
 
-/** Every part of the invitation the team can edit, in the order guests see it (couple first). */
+/** Every part of the invitation the team can edit, in the order guests see it (couple or host first). */
 const props = defineProps({
   timeZone: { type: String, default: 'Asia/Kolkata' },
+  eventType: { type: String, default: 'wedding' },
 })
+
+const isWedding = computed(() => props.eventType === 'wedding')
+const copy = computed(() => EVENT_TYPE_COPY[props.eventType] ?? EVENT_TYPE_COPY.wedding)
+const categoryOptions = computed(() => (isWedding.value ? GALLERY_CATEGORY_OPTIONS : EVENT_GALLERY_CATEGORY_OPTIONS))
+const dateDescription = computed(() =>
+  isWedding.value
+    ? 'The auspicious time drives the countdown and the calendar button. Enter it as the clock at the venue reads.'
+    : "The main event's time drives the countdown and the calendar button. Enter it as the clock at the venue reads.",
+)
+const hints = computed(() =>
+  isWedding.value
+    ? {
+        side: "e.g. Groom's Family",
+        contact: "e.g. Bride's Family",
+        hashtag: 'e.g. #SaiWedsLakshmi',
+        previewTitle: 'Empty uses “Groom weds Bride · Wedding Invitation”.',
+      }
+    : {
+        side: 'e.g. Hosts',
+        contact: 'e.g. Family, Organisers',
+        hashtag: 'e.g. #AaravTurnsOne',
+        previewTitle: 'Empty uses “Occasion · Name · Invitation”.',
+      },
+)
 
 const functionLabel = (row) =>
   [row.name || 'New function', row.start ? formatWeddingDate(row.start, props.timeZone) : ''].filter(Boolean).join(' · ')
@@ -40,14 +65,14 @@ const hostLabel = (row) => row.side || 'New family'
 const contactLabel = (row) => [row.label || 'New contact', row.name].filter(Boolean).join(' · ')
 
 const newFunction = () => ({ id: newRowId(), name: '', start: '' })
-// No category yet: an untouched row must stay blank. The server files it under "couple" by default.
+// No category yet: an untouched row must stay blank. The server files it under "couple" (weddings) or "highlights".
 const newPhoto = () => ({ id: newRowId(), src: '' })
 const newHost = () => ({ side: '', names: [], place: '' })
 const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
 </script>
 
 <template>
-  <FormSection id="sec-couple" title="Couple" description="The bride and groom, as shown in the invitation's couple section.">
+  <FormSection v-if="isWedding" id="sec-couple" title="Couple" description="The bride and groom, as shown in the invitation's couple section.">
     <h3 class="adm-subheading">Groom</h3>
     <PersonFields base="content.groom" who="groom" prefix-hint="e.g. Chi." relation-hint="e.g. Son of" />
     <h3 class="adm-subheading">Bride</h3>
@@ -55,10 +80,31 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
   </FormSection>
 
   <FormSection
-    id="sec-muhurtham"
-    title="Muhurtham"
-    description="The auspicious time drives the countdown and the calendar button. Enter it as the clock at the venue reads."
+    v-else
+    id="sec-host"
+    :title="copy.section"
+    description="Who the invitation is for and the occasion's name, shown large at the top and in its own section."
   >
+    <div class="grid gap-4 sm:grid-cols-2">
+      <TextField path="content.host.title" :label="copy.titleLabel" :hint="copy.titleHint" />
+      <TextField path="content.host.titleTelugu" :label="`${copy.titleLabel} in Telugu`" lang="te" />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-[9rem_1fr]">
+      <TextField path="content.host.prefix" label="Prefix" hint="e.g. Chi., Sri" />
+      <TextField path="content.host.displayName" :label="copy.hostLabel" required :hint="copy.hostHint" :maxlength="80" />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <TextField path="content.host.nameTelugu" label="Name in Telugu" lang="te" />
+      <TextField path="content.host.tagline" label="Line under the name" hint="e.g. turns one!, at our new home in Kondapur" />
+      <TextField path="content.host.relation" label="Relation" :hint="copy.relationHint" />
+      <TextField path="content.host.family" label="Names after it" :hint="copy.familyHint" />
+    </div>
+    <TextField path="content.host.about" label="A few words" :rows="3" />
+    <ImageField path="content.host.photo.src" label="Photo" name="photo" />
+    <TextField path="content.host.photo.alt" label="Photo description" hint="Read aloud by screen readers." />
+  </FormSection>
+
+  <FormSection id="sec-muhurtham" :title="copy.date" :description="dateDescription">
     <div class="grid gap-4 sm:grid-cols-[1fr_9rem]">
       <TextField
         path="content.timeZone"
@@ -73,7 +119,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
       </datalist>
     </div>
     <div class="grid gap-4 sm:grid-cols-[1fr_9rem]">
-      <DateTimeField path="content.muhurtham.datetime" label="Muhurtham date & time" required />
+      <DateTimeField path="content.muhurtham.datetime" :label="isWedding ? 'Muhurtham date & time' : 'Date & time'" required />
       <NumberField
         path="content.muhurtham.durationMinutes"
         label="Duration (minutes)"
@@ -83,14 +129,18 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
       />
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <TextField path="content.muhurtham.label" label="Heading" hint="e.g. Sumuhurtham" />
+      <TextField path="content.muhurtham.label" label="Heading" :hint="isWedding ? 'e.g. Sumuhurtham' : 'e.g. The Celebration'" />
       <TextField path="content.muhurtham.labelTelugu" label="Heading in Telugu" lang="te" />
       <TextField path="content.muhurtham.lagnam" label="Lagnam" hint="e.g. Vrishabha Lagnam" />
       <TextField path="content.muhurtham.samvatsaram" label="Samvatsaram" hint="e.g. Sri Parabhava Nama Samvatsaram" />
     </div>
-    <TextField path="content.muhurtham.ritual" label="Ritual" hint="e.g. Jeelakarra Bellam & Mangalya Dharana" />
+    <TextField
+      path="content.muhurtham.ritual"
+      label="Ritual or programme"
+      :hint="isWedding ? 'e.g. Jeelakarra Bellam & Mangalya Dharana' : 'e.g. Ganapathi Pooja, Cake cutting'"
+    />
     <TextField path="content.muhurtham.note" label="Note for guests" :rows="2" hint="e.g. Kindly be seated by 10:15 AM." />
-    <h3 class="adm-subheading">Mangalya mantra</h3>
+    <h3 class="adm-subheading">{{ isWedding ? 'Mangalya mantra' : 'Mantra' }}</h3>
     <div class="grid gap-4 sm:grid-cols-2">
       <LinesField path="content.muhurtham.mantra.telugu" label="Mantra in Telugu" lang="te" />
       <TextField path="content.muhurtham.mantra.meaning" label="Meaning" :rows="4" />
@@ -113,7 +163,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
       <template #default="{ itemPath }">
         <div class="space-y-4">
           <div class="grid gap-4 sm:grid-cols-2">
-            <TextField :path="`${itemPath}.name`" label="Name" required hint="e.g. Pellikuthuru, Sangeet, Reception" />
+            <TextField :path="`${itemPath}.name`" label="Name" required :hint="copy.functions" />
             <TextField :path="`${itemPath}.nameTelugu`" label="Name in Telugu" lang="te" />
             <DateTimeField :path="`${itemPath}.start`" label="Starts" required />
             <DateTimeField :path="`${itemPath}.end`" label="Ends" />
@@ -128,7 +178,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
     </RepeatableList>
   </FormSection>
 
-  <FormSection id="sec-venue" title="Venue" description="Where the wedding takes place. Leave the name empty to hide the section.">
+  <FormSection id="sec-venue" title="Venue" description="Where the event takes place. Leave the name empty to hide the section.">
     <TextField path="content.venue.name" label="Venue name" hint="e.g. Sri Venkateswara Kalyana Vedika" />
     <div class="grid gap-4 sm:grid-cols-2">
       <LinesField path="content.venue.addressLines" label="Address" :rows="3" />
@@ -211,8 +261,8 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
             <SelectField
               :path="`${itemPath}.category`"
               label="Category"
-              :options="GALLERY_CATEGORY_OPTIONS"
-              default-value="couple"
+              :options="categoryOptions"
+              :default-value="isWedding ? 'couple' : 'event'"
               required
             />
           </div>
@@ -232,7 +282,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
     </RepeatableList>
   </FormSection>
 
-  <FormSection id="sec-family" title="Family message" description="A warm note from both families and the hosts' names.">
+  <FormSection id="sec-family" title="Family message" description="A warm note from the family and the hosts' names.">
     <div class="grid gap-4 sm:grid-cols-2">
       <TextField path="content.familyMessage.heading" label="Heading" />
       <TextField path="content.familyMessage.headingTelugu" label="Heading in Telugu" lang="te" />
@@ -249,7 +299,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
     >
       <template #default="{ itemPath }">
         <div class="grid gap-4 sm:grid-cols-2">
-          <TextField :path="`${itemPath}.side`" label="Side" hint="e.g. Groom's Family" />
+          <TextField :path="`${itemPath}.side`" label="Side" :hint="hints.side" />
           <TextField :path="`${itemPath}.place`" label="Place" />
           <div class="sm:col-span-2">
             <LinesField :path="`${itemPath}.names`" label="Names" :rows="3" hint="One person per line." />
@@ -281,7 +331,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
     >
       <template #default="{ itemPath }">
         <div class="grid gap-4 sm:grid-cols-3">
-          <TextField :path="`${itemPath}.label`" label="Button label" required hint="e.g. Bride's Family" />
+          <TextField :path="`${itemPath}.label`" label="Button label" required :hint="hints.contact" />
           <TextField :path="`${itemPath}.name`" label="Name" />
           <TextField
             :path="`${itemPath}.whatsapp`"
@@ -299,7 +349,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
   <FormSection
     id="sec-opening"
     title="Opening & blessings"
-    description="The doors, the Ganesha blessing, the slokam and the opening lines. Filled with traditional texts for every new wedding."
+    description="The doors, the Ganesha blessing (or your own picture), the slokam and the opening lines. Filled with texts for the occasion on every new invitation."
   >
     <h3 class="adm-subheading">Doors</h3>
     <div class="grid gap-4 sm:grid-cols-3">
@@ -308,11 +358,24 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
       <TextField path="content.entrance.cta" label="Button text" />
     </div>
     <h3 class="adm-subheading">Blessings</h3>
+    <p class="adm-hint -mt-2">
+      Leave the invocation empty to show the occasion's emblem instead of Lord Ganesha. A picture replaces either of them.
+    </p>
     <div class="grid gap-4 sm:grid-cols-2">
-      <TextField path="content.blessings.deityTelugu" label="Invocation in Telugu" lang="te" />
+      <TextField path="content.blessings.deityTelugu" label="Invocation in Telugu" lang="te" hint="Match it to the picture, e.g. ఓం నమో వేంకటేశాయ" />
       <TextField path="content.blessings.deity" label="Invocation" />
       <TextField path="content.blessings.auspiciousTelugu" label="Auspicious words in Telugu" lang="te" />
       <TextField path="content.blessings.auspicious" label="Auspicious words" />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <ImageField
+        path="content.blessings.image.src"
+        label="Picture"
+        name="blessing picture"
+        hint="Optional: the temple's deity, a family deity or another picture, shown in place of the Lord Ganesha drawing. A tall (portrait) picture fits the arch best."
+        address-hint="Optional: a full https:// address of a tall (portrait) picture, shown in place of the Lord Ganesha drawing."
+      />
+      <TextField path="content.blessings.image.alt" label="Picture description" hint="Read aloud by screen readers, e.g. Lord Venkateswara." />
     </div>
     <h3 class="adm-subheading">Slokam</h3>
     <TextField path="content.slokam.title" label="Title" />
@@ -335,7 +398,7 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
       <TextField path="content.closing.telugu" label="Closing in Telugu" lang="te" :rows="2" />
       <TextField path="content.closing.translation" label="Translation" :rows="2" />
       <TextField path="content.closing.signoff" label="Sign-off" />
-      <TextField path="content.closing.hashtag" label="Hashtag" hint="e.g. #SaiWedsLakshmi" />
+      <TextField path="content.closing.hashtag" label="Hashtag" :hint="hints.hashtag" />
     </div>
     <h3 class="adm-subheading">Background music</h3>
     <AudioField
@@ -357,14 +420,14 @@ const newContact = () => ({ id: newRowId(), label: '', name: '', whatsapp: '' })
     <TextField
       path="content.meta.title"
       label="Title"
-      hint="Empty uses “Groom weds Bride · Wedding Invitation”."
+      :hint="hints.previewTitle"
     />
     <TextField path="content.meta.description" label="Description" :rows="2" />
     <ImageField
       path="content.meta.image.src"
       label="Preview image"
       name="link preview image"
-      hint="Upload any photo: it is cropped to 1200 × 630 around faces automatically. Empty uses an uploaded couple photo from the gallery."
+      hint="Upload any photo: it is cropped to 1200 × 630 around faces automatically. Empty uses an uploaded photo from the gallery, or the photo above."
       address-hint="JPEG or PNG, about 1200 × 630 pixels and under 300 KB. WhatsApp does not show SVG."
     />
     <div class="grid gap-4 sm:grid-cols-3">

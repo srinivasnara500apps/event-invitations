@@ -90,7 +90,7 @@ describe('wedding content', () => {
       ],
     })
     assert.deepEqual(errors, [
-      { path: 'functions.1.icon', message: 'Choose one of: turmeric, henna, umbrella, kalash, diya.' },
+      { path: 'functions.1.icon', message: 'Choose one of: turmeric, henna, umbrella, kalash, diya, cake, gift, bell, home.' },
       { path: 'functions.1.end', message: 'The end must be after the start.' },
     ])
     assert.equal(content.functions.length, 1)

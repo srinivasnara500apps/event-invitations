@@ -33,7 +33,7 @@ export function normalizeSlug(value) {
 }
 
 /** Turns free text into a slug candidate: "Sai Krishna weds Śrī Lakshmi" -> "sai-krishna-weds-sri-lakshmi". */
-export function slugify(value) {
+export function slugify(value, fallback = 'wedding') {
   const slug = String(value ?? '')
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
@@ -42,5 +42,5 @@ export function slugify(value) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
     .replace(/-+$/, '')
-  return slug && !RESERVED_SLUGS.has(slug) ? slug : 'wedding'
+  return slug && !RESERVED_SLUGS.has(slug) ? slug : fallback
 }

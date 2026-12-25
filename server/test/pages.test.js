@@ -24,6 +24,18 @@ const hostileRecord = {
   },
 }
 
+const birthdayRecord = {
+  slug: 'aarav-1st-birthday',
+  status: 'published',
+  content: {
+    eventType: 'birthday',
+    host: { displayName: 'Aarav', title: '1st Birthday' },
+    // Left over from when it was a wedding: never sent to guests.
+    groom: { displayName: 'Old groom name' },
+    muhurtham: { datetime: '2027-04-10T18:00:00+05:30' },
+  },
+}
+
 function embeddedElement(html) {
   const match = html.match(/<script type="application\/json" id="initial-wedding" data-key="([^"]*)">([\s\S]*?)<\/script>/)
   return match ? { key: match[1], data: JSON.parse(match[2]) } : undefined
@@ -43,11 +55,21 @@ describe('invitation pages', () => {
 
   before(async () => {
     server = await startTestServer({
-      weddings: createFakeRepository([sampleRecord, draftRecord, hostileRecord]),
+      weddings: createFakeRepository([sampleRecord, draftRecord, hostileRecord, birthdayRecord]),
       publicSiteUrl: 'https://invites.example.com',
     })
   })
   after(() => server.close())
+
+  test('other event types get titles and previews for their occasion', async () => {
+    const html = await (await fetch(`${server.baseUrl}/aarav-1st-birthday`)).text()
+    assert.match(html, /<title>1st Birthday · Aarav · Birthday Invitation<\/title>/)
+    assert.equal(metaContent(html, 'og:description'), 'You are warmly invited to the 1st Birthday of Aarav on Saturday, 10 April 2027.')
+    const data = embeddedData(html)
+    assert.equal(data.host.displayName, 'Aarav')
+    assert.equal('groom' in data, false, 'names of another type stay private')
+    assert.doesNotMatch(html, /Old groom name/)
+  })
 
   test('a published invitation gets its own title, link preview and embedded data', async () => {
     const response = await fetch(`${server.baseUrl}/ravi-weds-sita`)

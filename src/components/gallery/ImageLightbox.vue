@@ -178,7 +178,7 @@ onBeforeUnmount(() => {
   height: 2.9rem;
   border-radius: 50%;
   border: 1px solid rgb(212 175 95 / 0.5);
-  background: rgb(61 10 18 / 0.6);
+  background: color-mix(in srgb, var(--color-maroon-900) 60%, transparent);
   color: var(--color-gold-200);
 }
 

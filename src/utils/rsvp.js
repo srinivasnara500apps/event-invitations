@@ -2,15 +2,19 @@
  * Builds the WhatsApp message a guest sends to RSVP.
  * Pure function so the wording can be reviewed and tested in isolation.
  */
-export function buildRsvpMessage({ guestName, attending, guests = 1, note = '', coupleNames, dateLabel }) {
+/**
+ * @param {object} reply
+ * @param {string} reply.occasion  "the wedding of Sai and Lakshmi", "the 1st Birthday of Aarav"
+ */
+export function buildRsvpMessage({ guestName, attending, guests = 1, note = '', occasion, dateLabel }) {
   const name = String(guestName ?? '').trim()
   const lines = ['Namaskaram 🙏']
 
   if (attending) {
-    lines.push(`${name} will be happy to attend the wedding of ${coupleNames} on ${dateLabel}.`)
+    lines.push(`${name} will be happy to attend ${occasion} on ${dateLabel}.`)
     lines.push(`Number of guests: ${guests}`)
   } else {
-    lines.push(`${name} regretfully cannot attend the wedding of ${coupleNames} on ${dateLabel}, but sends warm wishes and blessings.`)
+    lines.push(`${name} regretfully cannot attend ${occasion} on ${dateLabel}, but sends warm wishes and blessings.`)
   }
 
   const message = String(note ?? '').trim()

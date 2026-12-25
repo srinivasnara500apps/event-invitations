@@ -37,7 +37,7 @@ const isLive = computed(() => props.status === 'published')
   transform: translateX(-50%);
   border: 1px solid rgb(228 201 137 / 0.55);
   border-radius: 999px;
-  background: rgb(42 8 14 / 0.88);
+  background: color-mix(in srgb, var(--color-maroon-950) 88%, transparent);
   padding: 0.3rem 0.4rem 0.3rem 0.85rem;
   color: #f6ecd0;
   font-family: ui-sans-serif, system-ui, sans-serif;

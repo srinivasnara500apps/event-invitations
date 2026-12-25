@@ -3,9 +3,10 @@ import { CloudinaryError, UPLOAD_KINDS } from '../lib/cloudinary.js'
 import { AppError, validationFailed } from '../lib/errors.js'
 import { verifyAgainstDecoy, verifyPassword } from '../lib/password.js'
 import { createRateLimiter } from '../lib/rateLimiter.js'
-import { isoDateTime, sanitize, object, text } from '../lib/schema.js'
+import { DEFAULT_EVENT_TYPE, EVENT_TYPES, slugSource } from '../lib/eventTypes.js'
+import { isoDateTime, oneOf, refine, sanitize, object, text } from '../lib/schema.js'
 import { normalizeSlug, slugify } from '../lib/slug.js'
-import { createWeddingContent, sanitizeRecordDetails, sanitizeWeddingContent } from '../lib/weddingContent.js'
+import { createEventContent, sanitizeRecordDetails, sanitizeWeddingContent } from '../lib/weddingContent.js'
 import { removeWeddingMedia } from '../lib/weddingMedia.js'
 import { normalizeEmail, SESSION_LIFETIME_MS, toRecordId, toStaffProfile } from '../repositories/staffRepository.js'
 import { sendApiError } from './api.js'
@@ -27,15 +28,33 @@ export function readCookie(header, name) {
   return null
 }
 
-const newWeddingRule = object(
-  {
-    groomName: text({ max: 60, required: true }),
-    brideName: text({ max: 60, required: true }),
-    datetime: isoDateTime({ required: true }),
-    timeZone: text({ max: 64 }),
-    slug: text({ max: 80 }),
+/**
+ * A new invitation: a wedding needs the groom's and bride's names; every other type needs the host's name
+ * (birthday person, family, temple), and temple events and other occasions also need the occasion's name.
+ */
+const newWeddingRule = refine(
+  object(
+    {
+      eventType: oneOf(EVENT_TYPES, { fallback: DEFAULT_EVENT_TYPE }),
+      groomName: text({ max: 60 }),
+      brideName: text({ max: 60 }),
+      hostName: text({ max: 80 }),
+      eventTitle: text({ max: 120 }),
+      datetime: isoDateTime({ required: true }),
+      timeZone: text({ max: 64 }),
+      slug: text({ max: 80 }),
+    },
+    { required: true },
+  ),
+  (input, path, ctx) => {
+    const needed =
+      input.eventType === 'wedding'
+        ? ['groomName', 'brideName']
+        : ['hostName', ...(['temple', 'special'].includes(input.eventType) ? ['eventTitle'] : [])]
+    for (const key of needed) {
+      if (!input[key]) ctx.error([...path, key], 'This field is required.')
+    }
   },
-  { required: true },
 )
 
 function slugError(message) {
@@ -199,16 +218,20 @@ export function createAdminRouter({ weddings, staff, cloudinary = null, publicSi
     }
     if (errors.length) throw validationFailed(errors)
 
-    const draft = createWeddingContent({
+    const draft = createEventContent({
+      eventType: input.eventType,
       groomName: input.groomName,
       brideName: input.brideName,
+      hostName: input.hostName,
+      eventTitle: input.eventTitle,
       datetime: input.datetime,
       timeZone: input.timeZone || 'Asia/Kolkata',
     })
     const { content, errors: contentErrors } = sanitizeWeddingContent(draft)
     if (contentErrors.length) throw validationFailed(contentErrors)
 
-    if (!slug) slug = await weddings.uniqueSlug(slugify(`${input.groomName} weds ${input.brideName}`))
+    // Names written only in Telugu script give no Latin letters: such links become "wedding" or "invitation".
+    if (!slug) slug = await weddings.uniqueSlug(slugify(slugSource(input), input.eventType === 'wedding' ? 'wedding' : 'invitation'))
     const record = await weddings.create({ slug, content, staff: req.staff })
     res.status(201).json({ wedding: record })
   })

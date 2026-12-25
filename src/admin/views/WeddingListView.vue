@@ -5,11 +5,15 @@ import { adminApi } from '../api'
 import StatusBadge from '../components/StatusBadge.vue'
 import { formatRelative, formatWeddingDate } from '../utils/time'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
+import { EVENT_TYPE_INFO } from '../../../server/lib/eventTypes.js'
 
 const route = useRoute()
 const router = useRouter()
 
-useDocumentMeta(() => ({ title: 'Weddings · Invitations admin' }))
+useDocumentMeta(() => ({ title: 'Invitations · Invitations admin' }))
+
+/** Short type names for the list: "Housewarming", not "Housewarming (Gruhapravesam)". */
+const typeLabel = (type) => (EVENT_TYPE_INFO[type]?.label ?? 'Wedding').replace(/\s*\(.*\)$/, '')
 
 const FILTERS = [
   { value: 'active', label: 'Active' },
@@ -64,21 +68,21 @@ function setStatus(value) {
 }
 
 const emptyMessage = computed(() => {
-  if (query.value) return `No weddings match “${query.value}”.`
-  if (status.value === 'active') return 'No weddings yet. Create the first one.'
-  return 'No weddings with this status.'
+  if (query.value) return `No invitations match “${query.value}”.`
+  if (status.value === 'active') return 'No invitations yet. Create the first one.'
+  return 'No invitations with this status.'
 })
 </script>
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-6 sm:py-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-[1.5rem] font-bold">Weddings</h1>
+      <h1 class="text-[1.5rem] font-bold">Invitations</h1>
       <RouterLink :to="{ name: 'admin-wedding-new' }" class="adm-btn adm-btn--primary">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
           <path d="M12 5v14M5 12h14" stroke-linecap="round" />
         </svg>
-        New wedding
+        New invitation
       </RouterLink>
     </div>
 
@@ -99,7 +103,7 @@ const emptyMessage = computed(() => {
         </div>
       </div>
       <div class="relative md:ml-auto md:w-72">
-        <label for="wedding-search" class="sr-only">Search weddings</label>
+        <label for="wedding-search" class="sr-only">Search invitations</label>
         <svg
           class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6b625b]"
           viewBox="0 0 24 24"
@@ -116,7 +120,7 @@ const emptyMessage = computed(() => {
           v-model="search"
           class="adm-input !pl-9"
           type="search"
-          placeholder="Search names, link or client"
+          placeholder="Search names, occasion, link or client"
           autocomplete="off"
         />
       </div>
@@ -129,13 +133,13 @@ const emptyMessage = computed(() => {
       </div>
 
       <div v-else-if="loading && !weddings.length" class="adm-card adm-muted flex items-center gap-3 p-6">
-        <span class="adm-spinner" aria-hidden="true" /> Loading weddings…
+        <span class="adm-spinner" aria-hidden="true" /> Loading invitations…
       </div>
 
       <div v-else-if="!weddings.length" class="adm-card p-8 text-center">
         <p class="adm-muted">{{ emptyMessage }}</p>
         <RouterLink v-if="!query && status === 'active'" :to="{ name: 'admin-wedding-new' }" class="adm-btn adm-btn--primary mt-4">
-          New wedding
+          New invitation
         </RouterLink>
       </div>
 
@@ -147,10 +151,16 @@ const emptyMessage = computed(() => {
           >
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span class="font-semibold">
+                <span v-if="wedding.eventType === 'wedding'" class="font-semibold">
                   {{ wedding.groomName || '—' }} <span class="adm-muted font-normal">weds</span> {{ wedding.brideName || '—' }}
                 </span>
+                <span v-else class="font-semibold">
+                  {{ wedding.hostName || '—' }}<span v-if="wedding.eventTitle" class="adm-muted font-normal"> · {{ wedding.eventTitle }}</span>
+                </span>
                 <StatusBadge :status="wedding.status" />
+                <span class="rounded-full border border-[#e4ded6] px-2 py-px text-[0.72rem] font-semibold text-[#6b625b]">
+                  {{ typeLabel(wedding.eventType) }}
+                </span>
               </div>
               <div class="adm-muted mt-0.5 truncate text-[0.85rem]">
                 <span class="adm-mono">/{{ wedding.slug }}</span>

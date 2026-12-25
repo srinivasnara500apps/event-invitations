@@ -181,6 +181,11 @@ describe('wedding repository (Postgres)', { skip }, () => {
   test('the list filters by status and searches names, links and clients', async () => {
     await weddings.create({ slug: 'percent-test', content: { groom: { displayName: '100% Raju' }, bride: { displayName: 'Rani' } }, staff: staffMember })
     await weddings.create({ slug: 'telugu-test', content: { groom: { displayName: 'రవి' }, bride: { displayName: 'సీత' } }, staff: staffMember })
+    await weddings.create({
+      slug: 'birthday-test',
+      content: { eventType: 'birthday', host: { displayName: 'Aarav', title: '1st Birthday' } },
+      staff: staffMember,
+    })
 
     const active = await weddings.list()
     assert.ok(active.every((w) => ['draft', 'review', 'published'].includes(w.status)))
@@ -196,9 +201,30 @@ describe('wedding repository (Postgres)', { skip }, () => {
     assert.deepEqual((await weddings.list({ query: '%' })).map((w) => w.slug), ['percent-test'], '% is matched literally')
     assert.deepEqual((await weddings.list({ query: 'lock_test' })).map((w) => w.slug), [], '_ is matched literally')
     assert.deepEqual((await weddings.list({ query: 'సీత' })).map((w) => w.slug), ['telugu-test'])
+    assert.deepEqual((await weddings.list({ query: 'aarav' })).map((w) => w.slug), ['birthday-test'], 'host names are searched')
+    assert.deepEqual((await weddings.list({ query: '1st birth' })).map((w) => w.slug), ['birthday-test'], 'occasions are searched')
+    const [birthday] = await weddings.list({ query: 'birthday-test' })
+    assert.equal(birthday.eventType, 'birthday')
+    assert.equal(birthday.hostName, 'Aarav')
+    assert.equal(birthday.eventTitle, '1st Birthday')
 
     const [summary] = await weddings.list({ query: 'new-one' })
-    assert.deepEqual(Object.keys(summary).sort(), ['brideName', 'clientName', 'groomName', 'id', 'muhurtham', 'slug', 'status', 'timeZone', 'updatedAt', 'updatedBy'])
+    assert.deepEqual(Object.keys(summary).sort(), [
+      'brideName',
+      'clientName',
+      'eventTitle',
+      'eventType',
+      'groomName',
+      'hostName',
+      'id',
+      'muhurtham',
+      'slug',
+      'status',
+      'timeZone',
+      'updatedAt',
+      'updatedBy',
+    ])
+    assert.equal(summary.eventType, 'wedding', 'records without a type are weddings')
     assert.equal(summary.groomName, 'Ravi')
     assert.equal(summary.muhurtham, '2027-02-26T10:42:00+05:30')
     assert.equal(summary.clientName, 'Kiran')

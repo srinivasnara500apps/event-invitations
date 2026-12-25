@@ -56,7 +56,7 @@ const roleLabel = computed(() => (props.person.role === 'bride' ? 'The Bride' : 
   padding: 6px;
   border-radius: 999px 999px 14px 14px;
   background: linear-gradient(160deg, #f3dc9b, #b8893b 45%, #8a6224 70%, #e4c989);
-  box-shadow: 0 18px 40px -18px rgb(86 16 25 / 0.55);
+  box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--color-maroon-800) 55%, transparent);
 }
 
 .portrait-arch::after {

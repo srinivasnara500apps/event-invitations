@@ -14,6 +14,9 @@ const props = defineProps({
   /** Used for the calendar entry. */
   eventTitle: { type: String, required: true },
   eventLocation: { type: String, default: '' },
+  /** Wording for the event type (src/config/eventThemes.js). */
+  eyebrow: { type: String, default: 'The Auspicious Moment' },
+  ritualLabel: { type: String, default: 'Ceremony' },
 })
 
 const parts = computed(() => getDateParts(props.muhurtham.datetime, { timeZone: props.timeZone, locale: props.locale }))
@@ -22,7 +25,7 @@ const details = computed(() =>
   [
     { label: 'Lagnam', value: props.muhurtham.lagnam },
     { label: 'Samvatsaram', value: props.muhurtham.samvatsaram },
-    { label: 'Ceremony', value: props.muhurtham.ritual },
+    { label: props.ritualLabel, value: props.muhurtham.ritual },
   ].filter((item) => item.value),
 )
 
@@ -51,7 +54,7 @@ const calendarUrl = computed(() =>
         heading-id="muhurtham-title"
         tone="dark"
         :telugu="muhurtham.labelTelugu"
-        eyebrow="The Auspicious Moment"
+        :eyebrow="eyebrow"
         :title="muhurtham.label"
       />
 
@@ -117,7 +120,7 @@ const calendarUrl = computed(() =>
   padding: 1.75rem 1.25rem;
   border: 1px solid rgb(212 175 95 / 0.4);
   border-radius: 1rem;
-  background: rgb(42 6 12 / 0.35);
+  background: color-mix(in srgb, var(--color-maroon-950) 35%, transparent);
 }
 
 .btn-on-maroon {

@@ -2,6 +2,7 @@ import { appConfig } from '@/config/app.config'
 import { toDate } from '@/utils/date'
 import { optimizeImage } from '../../server/lib/mediaUrl.js'
 import { youTubeVideo } from '../../server/lib/youTube.js'
+import { eventTypeOf } from '../../server/lib/eventTypes.js'
 
 export class WeddingNotFoundError extends Error {
   constructor(slug) {
@@ -27,7 +28,7 @@ export class InvalidWeddingError extends Error {
   }
 }
 
-const GALLERY_CATEGORIES = ['couple', 'bride', 'groom', 'prewedding', 'family']
+const GALLERY_CATEGORIES = ['couple', 'bride', 'groom', 'prewedding', 'family', 'event']
 
 function asArray(value) {
   return Array.isArray(value) ? value : []
@@ -47,7 +48,25 @@ function normalizePerson(person, role) {
   }
 }
 
-function normalizeGallery(images) {
+/** The host of a non-wedding invitation: the birthday person, the family, the temple. */
+function normalizeHost(host) {
+  if (!host?.displayName) {
+    throw new InvalidWeddingError('The invitation needs at least host.displayName.')
+  }
+  return {
+    ...host,
+    photo: host.photo?.src ? { ...host.photo, src: optimizeImage(host.photo.src, 720) } : null,
+  }
+}
+
+/** The opening blessing; its optional picture (shown at most 13rem wide) is resized like the portraits. */
+function normalizeBlessings(blessings) {
+  if (!blessings) return null
+  const { image, ...texts } = blessings
+  return image?.src ? { ...texts, image: { ...image, src: optimizeImage(image.src, 720) } } : texts
+}
+
+function normalizeGallery(images, fallbackCategory) {
   return asArray(images)
     .filter((image) => image?.src)
     .map((image, index) => ({
@@ -57,8 +76,8 @@ function normalizeGallery(images) {
       src: optimizeImage(image.src, 2000),
       thumb: optimizeImage(image.thumb || image.src, 900),
       id: image.id ?? `image-${index}`,
-      category: GALLERY_CATEGORIES.includes(image.category) ? image.category : 'couple',
-      alt: image.alt || image.caption || 'Wedding photograph',
+      category: GALLERY_CATEGORIES.includes(image.category) ? image.category : fallbackCategory,
+      alt: image.alt || image.caption || 'Photograph',
     }))
 }
 
@@ -79,19 +98,26 @@ export function normalizeWedding(raw) {
     throw new InvalidWeddingError('Wedding data needs a valid muhurtham.datetime (ISO 8601 with offset).')
   }
 
+  const eventType = eventTypeOf(raw)
+  const wedding = eventType === 'wedding'
+
   return {
     ...raw,
+    eventType,
     locale: raw.locale || appConfig.defaultLocale,
     timeZone: raw.timeZone || appConfig.defaultTimeZone,
     timeZoneLabel: raw.timeZoneLabel || '',
-    groom: normalizePerson(raw.groom, 'groom'),
-    bride: normalizePerson(raw.bride, 'bride'),
+    // A wedding has a groom and a bride; every other event type has a host instead.
+    groom: wedding ? normalizePerson(raw.groom, 'groom') : null,
+    bride: wedding ? normalizePerson(raw.bride, 'bride') : null,
+    host: wedding ? null : normalizeHost(raw.host),
+    blessings: normalizeBlessings(raw.blessings),
     muhurtham: {
       durationMinutes: appConfig.defaultEventDurationMinutes,
       ...raw.muhurtham,
     },
     functions: normalizeFunctions(raw.functions),
-    gallery: normalizeGallery(raw.gallery),
+    gallery: normalizeGallery(raw.gallery, wedding ? 'couple' : 'event'),
     venue: raw.venue ?? null,
     rsvp: raw.rsvp ? { ...raw.rsvp, contacts: asArray(raw.rsvp.contacts).filter((c) => c?.whatsapp) } : null,
     // A YouTube video link plays as background music through YouTube's player kept out of sight.

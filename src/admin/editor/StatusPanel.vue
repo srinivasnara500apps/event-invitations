@@ -6,7 +6,7 @@ import StatusBadge from '../components/StatusBadge.vue'
 import { STATUS_INFO } from '../status'
 import { formatRelative } from '../utils/time'
 
-/** Where the wedding is in its life (draft → client review → published), and its two links. */
+/** Where the invitation is in its life (draft → client review → published), and its two links. */
 const props = defineProps({
   record: { type: Object, required: true },
   siteUrl: { type: String, required: true },
@@ -90,9 +90,9 @@ const formatDate = (value) => (value ? dateFormat.format(new Date(value)) : '')
         title="Client preview link"
         :url="previewUrl"
         description="Private link for the client to check everything before it goes live. Keeps working after publishing."
-        whatsapp-text="Namaste! Here is the preview of your wedding invitation. Please check every detail and let us know if anything should change."
+        whatsapp-text="Namaste! Here is the preview of your invitation. Please check every detail and let us know if anything should change."
         :disabled="status === 'archived'"
-        disabled-reason="Archived weddings cannot be previewed. Restore it first."
+        disabled-reason="Archived invitations cannot be previewed. Restore it first."
       >
         <template #actions>
           <button type="button" class="adm-btn adm-btn--small adm-btn--ghost" :disabled="busy" @click="emit('renew-preview')">
@@ -106,9 +106,9 @@ const formatDate = (value) => (value ? dateFormat.format(new Date(value)) : '')
         title="Invitation link"
         :url="publicUrl"
         description="The link guests receive."
-        whatsapp-text="Your wedding invitation is live! Share this link with your family and friends."
+        whatsapp-text="Your invitation is live! Share this link with your family and friends."
         :disabled="status !== 'published'"
-        disabled-reason="Guests see “not found” at this link until the wedding is published."
+        disabled-reason="Guests see “not found” at this link until the invitation is published."
       >
         <template #badge>
           <span v-if="status === 'published'" class="text-[0.8rem] font-semibold text-[#1a7f45]">● Live</span>

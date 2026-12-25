@@ -196,6 +196,47 @@ describe('admin API (Postgres)', { skip: TEST_DATABASE_URL ? false : 'set TEST_D
       assert.equal((await editor.post('/api/admin/weddings', { ...base, timeZone: 'Mars/Base' })).status, 422)
     })
 
+    test('other event types are created from the host and occasion names', async () => {
+      const datetime = '2027-04-10T18:00:00+05:30'
+      const birthday = await editor.post('/api/admin/weddings', { eventType: 'birthday', hostName: 'Aarav', eventTitle: '1st Birthday', datetime })
+      assert.equal(birthday.status, 201)
+      const record = birthday.body.wedding
+      assert.equal(record.slug, 'aarav-1st-birthday')
+      assert.equal(record.content.eventType, 'birthday')
+      assert.deepEqual(record.content.host, { title: '1st Birthday', displayName: 'Aarav' })
+      assert.equal(record.content.groom, undefined)
+      assert.equal(record.content.blessings, undefined, 'birthdays start without the Ganesha blessing')
+      assert.equal(record.content.invitation.title, 'Birthday Invitation')
+
+      const home = await editor.post('/api/admin/weddings', { eventType: 'housewarming', hostName: 'Ravi & Sita', datetime })
+      assert.equal(home.body.wedding.slug, 'ravi-sita-gruhapravesam')
+      assert.equal(home.body.wedding.content.host.title, 'Gruhapravesam', 'the occasion has a default')
+
+      const missing = await editor.post('/api/admin/weddings', { eventType: 'temple', datetime })
+      assert.equal(missing.status, 422)
+      assert.deepEqual(missing.body.error.fields.map((f) => f.path).sort(), ['eventTitle', 'hostName'], 'temple events need both names')
+      assert.equal((await editor.post('/api/admin/weddings', { eventType: 'party', hostName: 'A', datetime })).status, 422)
+
+      const summary = (await editor.get('/api/admin/weddings?q=aarav')).body.weddings[0]
+      assert.equal(summary.eventType, 'birthday')
+      assert.equal(summary.hostName, 'Aarav')
+      assert.equal(summary.eventTitle, '1st Birthday')
+    })
+
+    test('the event type can be changed later; the right names are then required', async () => {
+      const created = (await editor.post('/api/admin/weddings', { groomName: 'Type', brideName: 'Change', datetime: '2027-05-01T09:00:00+05:30' })).body.wedding
+      const save = (content, revision) => editor.put(`/api/admin/weddings/${created.id}`, { revision, slug: created.slug, content })
+
+      const refused = await save({ ...created.content, eventType: 'special' }, created.revision)
+      assert.equal(refused.status, 422)
+      assert.deepEqual(refused.body.error.fields.map((f) => f.path), ['host.displayName'])
+
+      const saved = await save({ ...created.content, eventType: 'special', host: { displayName: 'Rama Rao', title: 'Shashtipoorthi' } }, created.revision)
+      assert.equal(saved.status, 200)
+      assert.equal(saved.body.wedding.content.eventType, 'special')
+      assert.equal(saved.body.wedding.content.groom.displayName, 'Type', 'the couple is kept in case the type is changed back')
+    })
+
     test('link availability check', async () => {
       assert.deepEqual((await editor.get('/api/admin/slugs/ravi-weds-sita')).body, { slug: 'ravi-weds-sita', valid: true, available: false })
       assert.deepEqual((await editor.get('/api/admin/slugs/new-couple')).body, { slug: 'new-couple', valid: true, available: true })

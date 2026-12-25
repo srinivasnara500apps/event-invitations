@@ -1,0 +1,126 @@
+import { eventTypeOf } from '../../server/lib/eventTypes.js'
+
+/**
+ * How each type of invitation looks and speaks on the guest page. The colours live in
+ * src/styles/main.css ([data-event-theme]); the entrance scenes in src/components/entrance/scenes.
+ *
+ * `petals` are the pieces that fall when the doors open: shape is one of marigold, rose, jasmine,
+ * leaf (petals) or confetti, dot (paper).
+ */
+export const EVENT_THEMES = Object.freeze({
+  wedding: {
+    entranceLabel: 'Wedding invitation entrance',
+    momentEyebrow: 'The Auspicious Moment',
+    ritualLabel: 'Ceremony',
+    countdownEyebrow: 'Every moment brings us closer',
+    countdownTitle: 'Countdown to the Muhurtham',
+    countdownArrivedTelugu: 'శుభమస్తు',
+    countdownArrived: 'The auspicious moment has arrived. Welcome to the celebration!',
+    countdownOver: 'The couple are now happily married. Thank you for your love and blessings!',
+    functionsTelugu: 'వివాహ వేడుకలు',
+    functionsEyebrow: 'Join us for',
+    functionsTitle: 'Wedding Celebrations',
+    galleryEyebrow: 'Our journey',
+    rsvpNote: 'Your wishes for the couple',
+    petals: [
+      { color: '#f28c0f', shape: 'marigold' },
+      { color: '#f7c21b', shape: 'marigold' },
+      { color: '#c0262d', shape: 'rose' },
+      { color: '#e0505f', shape: 'rose' },
+      { color: '#fffaf0', shape: 'jasmine' },
+    ],
+  },
+  birthday: {
+    entranceLabel: 'Birthday invitation entrance',
+    momentEyebrow: 'Save the Date',
+    ritualLabel: 'Programme',
+    countdownEyebrow: 'The fun begins in',
+    countdownTitle: 'Countdown to the Celebration',
+    countdownArrivedTelugu: 'శుభాకాంక్షలు',
+    countdownArrived: 'The celebration has begun. Come and join the fun!',
+    countdownOver: 'Thank you for making the day so special with your love and wishes!',
+    functionsTelugu: 'వేడుకలు',
+    functionsEyebrow: 'Join us for',
+    functionsTitle: 'The Celebration',
+    galleryEyebrow: 'Sweet memories',
+    rsvpNote: 'Your birthday wishes',
+    petals: [
+      { color: '#ff5d8f', shape: 'confetti' },
+      { color: '#ffc93c', shape: 'confetti' },
+      { color: '#3ec1d3', shape: 'confetti' },
+      { color: '#8f6ee8', shape: 'dot' },
+      { color: '#f4dc8a', shape: 'dot' },
+      { color: '#6fd08c', shape: 'confetti' },
+    ],
+  },
+  housewarming: {
+    entranceLabel: 'Housewarming invitation entrance',
+    momentEyebrow: 'The Auspicious Moment',
+    ritualLabel: 'Ceremony',
+    countdownEyebrow: 'Every moment brings us closer',
+    countdownTitle: 'Countdown to the Gruhapravesam',
+    countdownArrivedTelugu: 'శుభమస్తు',
+    countdownArrived: 'The auspicious moment has arrived. Welcome to our new home!',
+    countdownOver: 'Thank you for blessing our new home with your presence!',
+    functionsTelugu: 'కార్యక్రమాలు',
+    functionsEyebrow: 'Join us for',
+    functionsTitle: 'Programme',
+    galleryEyebrow: 'Our new home',
+    rsvpNote: 'Your wishes for the family',
+    petals: [
+      { color: '#f28c0f', shape: 'marigold' },
+      { color: '#f7c21b', shape: 'marigold' },
+      { color: '#4d7a2f', shape: 'leaf' },
+      { color: '#6f9a3f', shape: 'leaf' },
+      { color: '#fffaf0', shape: 'jasmine' },
+    ],
+  },
+  temple: {
+    entranceLabel: 'Temple event invitation entrance',
+    momentEyebrow: 'The Auspicious Time',
+    ritualLabel: 'Seva',
+    countdownEyebrow: 'The celebrations begin in',
+    countdownTitle: 'Countdown to the Utsavam',
+    countdownArrivedTelugu: 'శుభమస్తు',
+    countdownArrived: 'The celebrations have begun. All devotees are welcome!',
+    countdownOver: 'Thank you for taking part in the celebrations. May the Lord bless you and your family!',
+    functionsTelugu: 'ఉత్సవ కార్యక్రమాలు',
+    functionsEyebrow: 'Sacred events',
+    functionsTitle: 'Utsavam Programme',
+    galleryEyebrow: 'Divine moments',
+    rsvpNote: 'Your message for the organisers',
+    petals: [
+      { color: '#f28c0f', shape: 'marigold' },
+      { color: '#e8590c', shape: 'marigold' },
+      { color: '#c0262d', shape: 'rose' },
+      { color: '#3f7d3a', shape: 'leaf' },
+      { color: '#fffaf0', shape: 'jasmine' },
+    ],
+  },
+  special: {
+    entranceLabel: 'Invitation entrance',
+    momentEyebrow: 'Save the Date',
+    ritualLabel: 'Programme',
+    countdownEyebrow: 'Every moment brings us closer',
+    countdownTitle: 'Countdown to the Celebration',
+    countdownArrivedTelugu: 'శుభమస్తు',
+    countdownArrived: 'The celebration has begun. Welcome!',
+    countdownOver: 'Thank you for being part of our special day!',
+    functionsTelugu: 'కార్యక్రమాలు',
+    functionsEyebrow: 'Join us for',
+    functionsTitle: 'Programme',
+    galleryEyebrow: 'Memories',
+    rsvpNote: 'Your wishes',
+    petals: [
+      { color: '#e0505f', shape: 'rose' },
+      { color: '#f4a3b4', shape: 'rose' },
+      { color: '#fffaf0', shape: 'jasmine' },
+      { color: '#e4c989', shape: 'dot' },
+      { color: '#fff3d6', shape: 'jasmine' },
+    ],
+  },
+})
+
+export function themeFor(content) {
+  return EVENT_THEMES[eventTypeOf(content)]
+}

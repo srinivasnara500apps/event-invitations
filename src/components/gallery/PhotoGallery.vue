@@ -12,7 +12,7 @@ import { ScrollTrigger } from '@/utils/gsap'
 
 /**
  * Swipeable photo gallery with category filters and a full-screen viewer.
- * Images come from wedding data (`{ id, src, alt, caption, category, width, height }`), so any
+ * Images come from invitation data (`{ id, src, alt, caption, category, width, height }`), so any
  * host (local files today, a CDN later) works without touching this component.
  */
 const props = defineProps({
@@ -26,6 +26,7 @@ const CATEGORY_LABELS = {
   groom: 'Groom',
   prewedding: 'Pre-Wedding',
   family: 'Family',
+  event: 'Highlights',
 }
 
 const activeCategory = ref('all')
@@ -211,7 +212,7 @@ async function closeLightbox(lastIndex) {
   overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgb(212 175 95 / 0.55);
-  background: rgb(42 6 12 / 0.6);
+  background: color-mix(in srgb, var(--color-maroon-950) 60%, transparent);
   box-shadow: 0 24px 40px -24px rgb(0 0 0 / 0.8);
   cursor: zoom-in;
 }
@@ -275,7 +276,7 @@ async function closeLightbox(lastIndex) {
   height: 2.75rem;
   border-radius: 50%;
   border: 1px solid rgb(212 175 95 / 0.6);
-  background: rgb(42 6 12 / 0.7);
+  background: color-mix(in srgb, var(--color-maroon-950) 70%, transparent);
   color: var(--color-gold-200);
   transform: translateY(-50%);
 }

@@ -1,4 +1,5 @@
 import { SHARE_CARD, isCloudinaryUrl, shareCardImage } from './mediaUrl.js'
+import { describeEvent } from './eventTypes.js'
 
 /**
  * Builds the <head> tags that link previews read. WhatsApp, Facebook and others fetch the
@@ -40,23 +41,16 @@ function formatLongDate(iso, { timeZone, locale }) {
   }
 }
 
-/** Title and description for a wedding, from its meta block or generated from the couple and date. */
+/**
+ * Title and description for an invitation, from its meta block or generated from the names, occasion and date:
+ * "Sai weds Lakshmi · Wedding Invitation", "1st Birthday · Aarav · Birthday Invitation".
+ */
 export function describeWedding(wedding) {
-  const groom = clean(wedding.groom?.displayName)
-  const bride = clean(wedding.bride?.displayName)
-  const couple = [groom, bride].filter(Boolean)
   const date = formatLongDate(wedding.muhurtham?.datetime, {
     timeZone: wedding.timeZone || 'Asia/Kolkata',
     locale: wedding.locale || 'en-IN',
   })
-
-  const title =
-    clean(wedding.meta?.title) || (couple.length === 2 ? `${groom} weds ${bride} · Wedding Invitation` : 'Wedding Invitation')
-  const description =
-    clean(wedding.meta?.description) ||
-    `You are warmly invited to the wedding${couple.length === 2 ? ` of ${groom} and ${bride}` : ''}${date ? ` on ${date}` : ''}.`
-
-  return { title, description }
+  return describeEvent(wedding, date)
 }
 
 /**
@@ -90,7 +84,7 @@ function positiveInteger(value) {
 /**
  * The picture for link previews. The link-preview image chosen in the admin panel comes first; without
  * one, an uploaded photo is used (the couple's gallery photos first, then any gallery photo, then the
- * groom's or bride's photo). Uploaded photos are cropped by Cloudinary to the 1200×630 card that
+ * groom's, bride's or host's photo). Uploaded photos are cropped by Cloudinary to the 1200×630 card that
  * WhatsApp and Facebook show, centred on faces.
  * @returns {{ src: string, width?: unknown, height?: unknown, alt?: string } | null}
  */
@@ -105,6 +99,8 @@ export function pickShareImage(wedding) {
     ...gallery,
     wedding.groom?.photo,
     wedding.bride?.photo,
+    wedding.host?.photo,
+    wedding.blessings?.image,
   ]
   const photo = candidates.find((candidate) => isCloudinaryUrl(candidate?.src))
   return photo ? { src: shareCardImage(photo.src), ...SHARE_CARD, alt: photo.alt } : null

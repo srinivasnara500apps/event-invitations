@@ -4,21 +4,25 @@ import { gsap } from '@/utils/gsap'
 import { prefersReducedMotion, randomBetween } from '@/utils/motion'
 
 /**
- * A light shower of marigold, rose and jasmine petals over the whole screen.
+ * A light shower of petals (or confetti) over the whole screen.
  * Call `burst()` through a template ref. Petals are created on demand and removed when they land,
  * so nothing keeps animating (or holds memory) once the shower is over.
  */
-const props = defineProps({
-  count: { type: Number, default: 24 },
-})
-
-const PALETTE = [
+const DEFAULT_PALETTE = [
   { color: '#f28c0f', shape: 'marigold' },
   { color: '#f7c21b', shape: 'marigold' },
   { color: '#c0262d', shape: 'rose' },
   { color: '#e0505f', shape: 'rose' },
   { color: '#fffaf0', shape: 'jasmine' },
 ]
+
+const props = defineProps({
+  count: { type: Number, default: 24 },
+  /** `[{ color, shape }]`, shape: marigold, rose, jasmine, leaf, confetti or dot. See src/config/eventThemes.js. */
+  palette: { type: Array, default: undefined },
+})
+
+const SMALL_SHAPES = new Set(['jasmine', 'dot'])
 
 const root = ref(null)
 const petals = shallowRef([])
@@ -40,8 +44,9 @@ async function burst({ count = props.count, delay = 0, minDuration = 3.8, maxDur
   const id = ++burstId
 
   petals.value = Array.from({ length: count }, (_, i) => {
-    const { color, shape } = PALETTE[i % PALETTE.length]
-    const size = shape === 'jasmine' ? randomBetween(8, 11) : randomBetween(10, 17)
+    const palette = props.palette?.length ? props.palette : DEFAULT_PALETTE
+    const { color, shape } = palette[i % palette.length]
+    const size = SMALL_SHAPES.has(shape) ? randomBetween(8, 11) : randomBetween(10, 17)
     return { key: `${id}-${i}`, color, shape, size }
   })
 
@@ -139,5 +144,26 @@ defineExpose({ burst, clear })
 .petal--jasmine {
   height: calc(var(--petal-size) * 1.6);
   border-radius: 50% 50% 50% 50% / 80% 80% 20% 20%;
+}
+
+/* Mango or tulasi leaf: pointed at both ends. */
+.petal--leaf {
+  width: calc(var(--petal-size) * 0.7);
+  height: calc(var(--petal-size) * 1.6);
+  border-radius: 100% 0;
+}
+
+/* Paper confetti. */
+.petal--confetti {
+  width: calc(var(--petal-size) * 0.55);
+  height: var(--petal-size);
+  border-radius: 1px;
+  box-shadow: none;
+}
+
+.petal--dot {
+  height: var(--petal-size);
+  border-radius: 50%;
+  box-shadow: none;
 }
 </style>

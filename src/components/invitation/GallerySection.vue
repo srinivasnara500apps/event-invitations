@@ -5,6 +5,7 @@ import TempleBorder from '@/components/ui/TempleBorder.vue'
 
 defineProps({
   images: { type: Array, required: true },
+  eyebrow: { type: String, default: 'Our journey' },
 })
 
 /**
@@ -34,7 +35,7 @@ const PhotoGallery = defineAsyncComponent({
     <TempleBorder />
     <div class="py-16 sm:py-20">
       <div class="px-6">
-        <SectionHeading heading-id="gallery-title" tone="dark" telugu="మధుర జ్ఞాపకాలు" eyebrow="Our journey" title="Moments to Cherish" />
+        <SectionHeading heading-id="gallery-title" tone="dark" telugu="మధుర జ్ఞాపకాలు" :eyebrow="eyebrow" title="Moments to Cherish" />
       </div>
       <div class="gallery-slot mt-8" data-reveal="fade-up">
         <PhotoGallery :images="images" />

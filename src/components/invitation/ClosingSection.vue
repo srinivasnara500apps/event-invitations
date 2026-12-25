@@ -10,11 +10,16 @@ import CoupleNames from '@/components/ui/CoupleNames.vue'
 
 const props = defineProps({
   closing: { type: Object, required: true },
-  coupleNames: { type: String, required: true },
-  groomName: { type: String, required: true },
-  brideName: { type: String, required: true },
+  /** The couple (two names) or the host (one). */
+  names: { type: Array, required: true },
+  /** Shown above a host's name: "1st Birthday". Weddings leave it empty. */
+  occasion: { type: String, default: '' },
+  /** Opening words of the shared message: "Sai Krishna & Sri Lakshmi", "1st Birthday · Aarav". */
+  shareText: { type: String, required: true },
+  /** Petals or confetti for the final shower (src/config/eventThemes.js). */
+  petalPalette: { type: Array, default: undefined },
   dateLabel: { type: String, default: '' },
-  shareTitle: { type: String, default: 'Wedding Invitation' },
+  shareTitle: { type: String, default: 'Invitation' },
   /** Address to share; defaults to the current page. Previews pass the public link instead. */
   shareUrl: { type: String, default: '' },
 })
@@ -43,7 +48,7 @@ onBeforeUnmount(() => {
 
 async function share() {
   const url = props.shareUrl || `${window.location.origin}${window.location.pathname}`
-  const text = `${props.coupleNames} · ${props.dateLabel}. You are warmly invited!`
+  const text = `${[props.shareText, props.dateLabel].filter(Boolean).join(' · ')}. You are warmly invited!`
   shareStatus.value = ''
 
   if (navigator.share) {
@@ -75,14 +80,10 @@ async function share() {
       <p class="mt-8 font-display text-[0.7rem] font-semibold tracking-[0.35em] text-gold-300 uppercase" data-reveal="fade-up">
         {{ closing.signoff || 'With love' }}
       </p>
-      <CoupleNames
-        id="closing-title"
-        as="h2"
-        :groom="groomName"
-        :bride="brideName"
-        class="mt-3 text-5xl text-gold-200 sm:text-6xl"
-        data-reveal="zoom"
-      />
+      <p v-if="occasion" class="mt-3 font-display text-xs font-semibold tracking-[0.3em] text-gold-300 uppercase" data-reveal="fade-up">
+        {{ occasion }}
+      </p>
+      <CoupleNames id="closing-title" as="h2" :names="names" class="mt-3 text-5xl text-gold-200 sm:text-6xl" data-reveal="zoom" />
       <p v-if="dateLabel" class="mt-3 font-display text-xs font-semibold tracking-[0.3em] text-gold-300 uppercase" data-reveal="fade-up">
         {{ dateLabel }}
       </p>
@@ -94,7 +95,7 @@ async function share() {
       </button>
       <p class="mt-2 min-h-6 text-sm text-gold-200/80" role="status">{{ shareStatus }}</p>
     </div>
-    <PetalShower ref="petals" />
+    <PetalShower ref="petals" :palette="petalPalette" />
   </section>
 </template>
 

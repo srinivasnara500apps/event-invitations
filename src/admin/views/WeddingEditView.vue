@@ -10,9 +10,12 @@ import { provideUploads } from '../uploads'
 import FormSection from '../components/FormSection.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import TextField from '../fields/TextField.vue'
+import SelectField from '../fields/SelectField.vue'
 import ContentSections from '../editor/ContentSections.vue'
 import StatusPanel from '../editor/StatusPanel.vue'
-import { EDITOR_SECTIONS } from '../editor/sections'
+import { EDITOR_SECTIONS, EVENT_TYPE_OPTIONS, editorSections } from '../editor/sections'
+import { EVENT_TYPE_INFO, eventTypeOf, honoreeLine, occasionTitle } from '../../../server/lib/eventTypes.js'
+import { createEventContent } from '../../../server/lib/startingTexts.js'
 import { compact } from '../utils/compact'
 import { isValidTimeZone, keepWallTime } from '../utils/time'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
@@ -50,11 +53,55 @@ const baseline = ref('')
 const snapshot = computed(() => toSnapshot(model))
 const dirty = computed(() => Boolean(record.value) && snapshot.value !== baseline.value)
 
-useDocumentMeta(() => {
-  const content = record.value?.content
-  const names = content ? `${content.groom?.displayName ?? ''} & ${content.bride?.displayName ?? ''}` : 'Wedding'
-  return { title: `${dirty.value ? '• ' : ''}${names} · Invitations admin` }
-})
+/** "Sai Krishna & Sri Lakshmi" for a wedding, "1st Birthday · Aarav" otherwise. */
+function headline(content) {
+  if (!content) return 'Invitation'
+  if (eventTypeOf(content) === 'wedding') {
+    return `${content.groom?.displayName || '—'} & ${content.bride?.displayName || '—'}`
+  }
+  return `${occasionTitle(content)} · ${honoreeLine(content) || '—'}`
+}
+
+useDocumentMeta(() => ({ title: `${dirty.value ? '• ' : ''}${headline(record.value?.content)} · Invitations admin` }))
+
+const eventType = computed(() => eventTypeOf(model.content))
+
+/**
+ * After the event type is changed, the standard texts (doors, blessing, opening lines, date heading,
+ * family message, closing…) still suit the old type. This puts in the new type's starting texts and keeps
+ * everything specific to the event: names, dates, venue, photos, functions, contacts, music.
+ */
+async function useStartingTexts() {
+  const type = eventType.value
+  const confirmed = await confirmAction({
+    title: `Use the starting texts for a ${EVENT_TYPE_INFO[type].label.toLowerCase()}?`,
+    message:
+      'The doors, blessing, slokam, opening lines, date heading, ritual, family message, RSVP message and closing are replaced. Names, dates, venue, photos, functions, contacts and music are kept. Nothing is saved until you save.',
+    confirmLabel: 'Replace texts',
+  })
+  if (!confirmed) return
+  const content = model.content
+  const fresh = createEventContent({ eventType: type, datetime: content.muhurtham?.datetime, timeZone: content.timeZone })
+  const picture = content.blessings?.image
+  const replace = (key) => {
+    if (fresh[key]) content[key] = fresh[key]
+    else delete content[key]
+  }
+  ;['entrance', 'blessings', 'slokam', 'invitation'].forEach(replace)
+  // An uploaded blessing picture is a photo, not a text: it stays.
+  if (picture?.src) content.blessings = { ...content.blessings, image: picture }
+  const { label, labelTelugu, ritual, mantra } = fresh.muhurtham
+  content.muhurtham = { ...content.muhurtham, label, labelTelugu, ritual, mantra }
+  content.familyMessage = { ...content.familyMessage, ...fresh.familyMessage }
+  content.rsvp = { ...content.rsvp, heading: fresh.rsvp.heading, message: fresh.rsvp.message }
+  content.closing = { ...fresh.closing, hashtag: content.closing?.hashtag }
+  if (type !== 'wedding') {
+    // The host's own details stay; the occasion's name and relation are filled only where empty.
+    const { title, titleTelugu, relation } = fresh.host
+    content.host = { title, titleTelugu, relation, ...compact(content.host ?? {}) }
+  }
+  toast('Starting texts put in. Review them, then save.')
+}
 
 // Times are typed as the venue's clock reads; a new time zone keeps them as typed.
 let lastValidZone = 'Asia/Kolkata'
@@ -255,7 +302,7 @@ async function changeStatus(next) {
     question = { title: 'Publish this invitation?', message: `Anyone with the link can open it:\n${url}`, confirmLabel: 'Publish' }
   } else if (next === 'archived') {
     question = {
-      title: 'Archive this wedding?',
+      title: 'Archive this invitation?',
       message: 'The invitation link and the preview link stop working. You can restore it later.',
       confirmLabel: 'Archive',
       tone: 'danger',
@@ -320,9 +367,9 @@ async function duplicate() {
 async function remove() {
   if (waitForUploads()) return
   const confirmed = await confirmAction({
-    title: 'Delete this wedding for good?',
+    title: 'Delete this invitation for good?',
     message: `The invitation, its links and all its details${uploadsEnabled.value ? ', and the photos and music uploaded for it,' : ''} are removed. This cannot be undone. To only hide it, archive it instead.`,
-    confirmLabel: 'Delete wedding',
+    confirmLabel: 'Delete invitation',
     tone: 'danger',
     requireText: record.value.slug,
   })
@@ -334,14 +381,14 @@ async function remove() {
     await router.replace({ name: 'admin-weddings' })
     const media = result?.media
     if (media?.failed) {
-      toast('Wedding deleted, but some uploaded files could not be removed from Cloudinary. They can be deleted there by hand.', {
+      toast('Invitation deleted, but some uploaded files could not be removed from Cloudinary. They can be deleted there by hand.', {
         tone: 'error',
         duration: 9000,
       })
     } else if (media?.removed) {
-      toast(`Wedding deleted, with ${media.removed} uploaded ${media.removed === 1 ? 'file' : 'files'}`)
+      toast(`Invitation deleted, with ${media.removed} uploaded ${media.removed === 1 ? 'file' : 'files'}`)
     } else {
-      toast('Wedding deleted')
+      toast('Invitation deleted')
     }
   } catch (error) {
     await handleError(error)
@@ -358,7 +405,7 @@ async function confirmLeave() {
     title: 'Leave without saving?',
     message: uploading.value
       ? 'Files are still uploading. Leaving cancels them, and changes not yet saved are lost.'
-      : 'Your changes to this wedding have not been saved.',
+      : 'Your changes to this invitation have not been saved.',
     confirmLabel: 'Leave without saving',
     cancelLabel: 'Stay',
     tone: 'danger',
@@ -384,7 +431,7 @@ function onKeydown(event) {
 // ---- Section navigation --------------------------------------------------------------------------
 
 const sections = computed(() => [
-  ...EDITOR_SECTIONS.map((section) => ({ ...section, errors: form.errorCount(section.prefixes) })),
+  ...editorSections(eventType.value).map((section) => ({ ...section, errors: form.errorCount(section.prefixes) })),
   ...(isAdmin.value ? [{ id: 'sec-danger', title: 'Delete', errors: 0 }] : []),
 ])
 const activeSection = ref(EDITOR_SECTIONS[0].id)
@@ -423,27 +470,24 @@ onBeforeUnmount(() => {
 
 const slugLocked = computed(() => !['draft', 'review'].includes(record.value?.status))
 const siteHost = computed(() => siteUrl.value.replace(/^https?:\/\//, ''))
-const coupleNames = computed(() => {
-  const content = record.value?.content
-  return `${content?.groom?.displayName || '—'} & ${content?.bride?.displayName || '—'}`
-})
+const coupleNames = computed(() => headline(record.value?.content))
 </script>
 
 <template>
   <div v-if="loading" class="adm-muted mx-auto flex max-w-6xl items-center gap-3 px-4 py-10">
-    <span class="adm-spinner" aria-hidden="true" /> Loading wedding…
+    <span class="adm-spinner" aria-hidden="true" /> Loading invitation…
   </div>
 
   <div v-else-if="loadError" class="mx-auto max-w-2xl px-4 py-10">
     <div class="adm-card p-6 text-center">
       <h1 class="text-[1.2rem] font-bold">
-        {{ loadError.status === 404 ? 'This wedding no longer exists' : 'The wedding could not be opened' }}
+        {{ loadError.status === 404 ? 'This invitation no longer exists' : 'The invitation could not be opened' }}
       </h1>
       <p class="adm-muted mt-2">
         {{ loadError.status === 404 ? 'It may have been deleted by someone else.' : loadError.message }}
       </p>
       <div class="mt-5 flex flex-wrap justify-center gap-2">
-        <RouterLink :to="{ name: 'admin-weddings' }" class="adm-btn">All weddings</RouterLink>
+        <RouterLink :to="{ name: 'admin-weddings' }" class="adm-btn">All invitations</RouterLink>
         <button v-if="loadError.status !== 404" type="button" class="adm-btn adm-btn--primary" @click="load">Try again</button>
       </div>
     </div>
@@ -456,8 +500,8 @@ const coupleNames = computed(() => {
         <RouterLink
           :to="{ name: 'admin-weddings' }"
           class="adm-btn adm-btn--ghost adm-btn--small adm-btn--icon"
-          aria-label="All weddings"
-          title="All weddings"
+          aria-label="All invitations"
+          title="All invitations"
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
@@ -526,7 +570,7 @@ const coupleNames = computed(() => {
 
       <form id="wedding-form" class="min-w-0 space-y-5 py-6" novalidate @submit.prevent="onSubmit">
         <div v-if="conflict" id="edit-conflict" class="adm-notice adm-notice--warning" role="alert">
-          <p class="font-semibold">Someone else saved this wedding while you were editing.</p>
+          <p class="font-semibold">Someone else saved this invitation while you were editing.</p>
           <p class="mt-1">Your changes have not been saved yet. Choose which version to keep.</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button type="button" class="adm-btn adm-btn--small" @click="resolveConflict(false)">Load their version</button>
@@ -570,9 +614,22 @@ const coupleNames = computed(() => {
 
         <FormSection
           id="sec-client"
-          title="Link & client"
-          description="The invitation's address, and details the team keeps. Client details and notes are never shown to guests."
+          title="Type, link & client"
+          description="The kind of event, the invitation's address, and details the team keeps. Client details and notes are never shown to guests."
         >
+          <div class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <SelectField
+              path="content.eventType"
+              label="Event type"
+              :options="EVENT_TYPE_OPTIONS"
+              default-value="wedding"
+              required
+              hint="Sets the entrance doors, colours and wording guests see. Names entered for another type are kept."
+            />
+            <button type="button" class="adm-btn mb-6" :disabled="form.isReadOnly.value" @click="useStartingTexts">
+              Use starting texts for this type
+            </button>
+          </div>
           <TextField
             path="slug"
             label="Link name"
@@ -580,7 +637,7 @@ const coupleNames = computed(() => {
             :maxlength="80"
             :hint="
               slugLocked
-                ? 'Locked: the link can only change while the wedding is a draft or in client review.'
+                ? 'Locked: the link can only change while the invitation is a draft or in client review.'
                 : `${siteHost}/${model.slug || '…'} · Lower-case letters, numbers and hyphens. Can change until published.`
             "
           />
@@ -598,17 +655,17 @@ const coupleNames = computed(() => {
           <TextField path="notes" label="Internal notes" :rows="3" hint="Only the team sees these." />
         </FormSection>
 
-        <ContentSections :time-zone="form.timeZone.value" />
+        <ContentSections :time-zone="form.timeZone.value" :event-type="eventType" />
 
         <section v-if="isAdmin" id="sec-danger" class="adm-card scroll-mt-44 border-[#f4c7c2] p-4 sm:p-6 lg:scroll-mt-32">
           <h2 class="text-[1.1rem] font-bold text-[#b42318]">Delete</h2>
           <p class="adm-muted mt-1 text-[0.9rem]">
-            Permanently removes this wedding and its links{{ uploadsEnabled ? ', and its uploaded photos and music' : '' }}. To
+            Permanently removes this invitation and its links{{ uploadsEnabled ? ', and its uploaded photos and music' : '' }}. To
             only hide it, archive it instead. Only admins can delete.
           </p>
           <button type="button" class="adm-btn adm-btn--danger mt-4" :disabled="Boolean(busyAction) || uploading > 0" @click="remove">
             <span v-if="busyAction === 'delete'" class="adm-spinner" aria-hidden="true" />
-            Delete wedding…
+            Delete invitation…
           </button>
         </section>
       </form>

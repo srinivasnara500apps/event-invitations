@@ -115,8 +115,8 @@ defineExpose({ start, pause: player.pause })
   padding: 0.3rem;
   border: 1px solid rgb(212 175 95 / 0.6);
   border-radius: 999px;
-  background: rgb(61 10 18 / 0.88);
-  box-shadow: 0 10px 30px -10px rgb(42 6 12 / 0.75);
+  background: color-mix(in srgb, var(--color-maroon-900) 88%, transparent);
+  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--color-maroon-950) 75%, transparent);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }

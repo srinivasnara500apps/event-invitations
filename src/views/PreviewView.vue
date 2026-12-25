@@ -4,6 +4,7 @@ import { useWeddingPreview } from '@/composables/useWedding'
 import { useDocumentMeta } from '@/composables/useDocumentMeta'
 import WeddingInvitation from '@/components/invitation/WeddingInvitation.vue'
 import PreviewBanner from '@/components/invitation/PreviewBanner.vue'
+import { describeEvent } from '../../server/lib/eventTypes.js'
 import LoadingScreen from '@/components/ui/LoadingScreen.vue'
 import MessageScreen from '@/components/ui/MessageScreen.vue'
 
@@ -22,8 +23,8 @@ const isNotFound = computed(() => error.value?.name === 'WeddingNotFoundError')
 useDocumentMeta(() => {
   const w = wedding.value
   if (!w) return null
-  const title = w.meta?.title || `${w.groom.displayName} weds ${w.bride.displayName} · Wedding Invitation`
-  return { title: `Preview · ${title}`, description: w.meta?.description }
+  const { title, description } = describeEvent(w)
+  return { title: `Preview · ${title}`, description }
 })
 
 // Sharing from a preview always shares the public link, never the private one.

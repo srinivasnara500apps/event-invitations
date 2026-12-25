@@ -9,9 +9,12 @@ const props = defineProps({
   timeZone: { type: String, required: true },
   timeZoneLabel: { type: String, default: '' },
   locale: { type: String, default: 'en-IN' },
+  /** Wording for the event type (src/config/eventThemes.js). */
+  theme: { type: Object, required: true },
 })
 
-const KNOWN_ICONS = ['turmeric', 'henna', 'umbrella', 'kalash', 'diya']
+// Must match FUNCTION_ICONS in server/lib/weddingContent.js.
+const KNOWN_ICONS = ['turmeric', 'henna', 'umbrella', 'kalash', 'diya', 'cake', 'gift', 'bell', 'home']
 
 const items = computed(() =>
   props.functions.map((fn) => {
@@ -31,7 +34,12 @@ const items = computed(() =>
 <template>
   <section class="surface-ivory px-5 py-16 sm:py-24" aria-labelledby="functions-title">
     <div class="mx-auto max-w-2xl">
-      <SectionHeading heading-id="functions-title" telugu="వివాహ వేడుకలు" eyebrow="Join us for" title="Wedding Celebrations" />
+      <SectionHeading
+        heading-id="functions-title"
+        :telugu="theme.functionsTelugu"
+        :eyebrow="theme.functionsEyebrow"
+        :title="theme.functionsTitle"
+      />
 
       <ol class="timeline mt-12">
         <li v-for="fn in items" :key="fn.id" class="timeline__item" data-reveal="fade-up">
@@ -118,13 +126,13 @@ const items = computed(() =>
   border-radius: 1rem;
   border: 1px solid rgb(184 137 59 / 0.35);
   background: rgb(255 253 248 / 0.85);
-  box-shadow: 0 14px 30px -22px rgb(86 16 25 / 0.45);
+  box-shadow: 0 14px 30px -22px color-mix(in srgb, var(--color-maroon-800) 45%, transparent);
 }
 
 .timeline__card.is-highlight {
-  border-color: rgb(139 30 47 / 0.55);
+  border-color: color-mix(in srgb, var(--color-maroon-500) 55%, transparent);
   box-shadow:
     inset 0 0 0 1px rgb(212 175 95 / 0.5),
-    0 18px 34px -20px rgb(86 16 25 / 0.6);
+    0 18px 34px -20px color-mix(in srgb, var(--color-maroon-800) 60%, transparent);
 }
 </style>
