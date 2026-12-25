@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Interactive traditional Andhra (Telugu) wedding invitation with a Node.js + MongoDB backend",
+  "description": "Interactive event invitations (Telugu weddings first) with a Node.js + Postgres (Supabase) backend",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
@@ -12,6 +12,7 @@
     "build": "vite build",
     "start": "node server/index.js",
     "db:seed": "node server/scripts/seed.js",
+    "db:import-mongo": "node server/scripts/importFromMongo.js",
     "staff": "node server/scripts/staff.js",
     "media:check": "node server/scripts/media-check.js",
     "test": "node --test server/test/*.test.js src/admin/utils/*.test.js",
@@ -22,7 +23,7 @@
     "compression": "^1.8.2",
     "express": "^5.3.0",
     "gsap": "^3.15.1",
-    "mongodb": "^7.10.1",
+    "postgres": "^4.3.0",
     "swiper": "^14.5.0",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6"
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.2",
+    "mongodb": "^7.10.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.4"
   }

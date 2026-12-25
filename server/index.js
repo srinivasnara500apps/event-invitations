@@ -6,7 +6,7 @@ import express from 'express'
 import compression from 'compression'
 import { ROOT_DIR, loadEnvFile, readConfig } from './config.js'
 import { connectToDatabase, describeConnectionError } from './db.js'
-import { createWeddingRepository, migrateWeddingRecords } from './repositories/weddingRepository.js'
+import { createWeddingRepository } from './repositories/weddingRepository.js'
 import { createStaffRepository } from './repositories/staffRepository.js'
 import { createApp } from './app.js'
 import { createCloudinary } from './lib/cloudinary.js'
@@ -74,6 +74,15 @@ function listen(server, { port, host }) {
   })
 }
 
+/** Where the database is, for the start-up log (never the user name or password). */
+function databaseHost(databaseUrl) {
+  try {
+    return new URL(databaseUrl).host
+  } catch {
+    return 'the configured server'
+  }
+}
+
 async function main() {
   loadEnvFile()
   const config = readConfig({ isProduction: !isDevelopment })
@@ -85,10 +94,8 @@ async function main() {
   try {
     database = await connectToDatabase(config)
   } catch (error) {
-    throw new Error(describeConnectionError(error, config.mongoUri))
+    throw new Error(describeConnectionError(error, config.databaseUrl))
   }
-  const { client, db } = database
-  await migrateWeddingRecords(db)
 
   const httpServer = http.createServer()
   const frontend = isDevelopment ? await createDevelopmentFrontend(httpServer) : await createProductionFrontend()
@@ -96,11 +103,11 @@ async function main() {
   const cloudinary = config.cloudinary ? createCloudinary(config.cloudinary) : null
 
   const app = createApp({
-    weddings: createWeddingRepository(db),
-    staff: createStaffRepository(db),
+    weddings: createWeddingRepository(database),
+    staff: createStaffRepository(database),
     cloudinary,
     development: isDevelopment,
-    checkHealth: () => db.command({ ping: 1 }),
+    checkHealth: database.ping,
     getTemplate: frontend.getTemplate,
     publicSiteUrl: config.publicSiteUrl,
     trustProxy: config.trustProxy,
@@ -113,7 +120,7 @@ async function main() {
   const { port } = httpServer.address()
   console.log(
     `[server] ${isDevelopment ? 'Development' : 'Production'} server ready on http://localhost:${port} ` +
-      `(database "${config.mongoDbName}")`,
+      `(database schema "${database.schema}" on ${databaseHost(config.databaseUrl)})`,
   )
   console.log(
     cloudinary
@@ -132,7 +139,7 @@ async function main() {
     const serverClosed = new Promise((resolve) => httpServer.close(resolve))
     httpServer.closeIdleConnections()
     await Promise.allSettled([serverClosed, frontend.close()])
-    await client.close()
+    await database.close().catch(() => {})
     clearTimeout(forceExit)
   }
   process.once('SIGINT', () => shutdown('SIGINT'))

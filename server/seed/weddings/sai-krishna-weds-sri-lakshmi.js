@@ -1,5 +1,5 @@
 /**
- * SAMPLE wedding, loaded into MongoDB by `npm run db:seed`.
+ * SAMPLE wedding, loaded into the database by `npm run db:seed`.
  * Names, contacts and places are fictional; the WhatsApp numbers are deliberately invalid.
  *
  * The object has the same shape as a record in the `weddings` collection:

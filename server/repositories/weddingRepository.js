@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto'
-import { COLLECTIONS } from '../db.js'
 import { AppError, notFound } from '../lib/errors.js'
 import { SLUG_MAX_LENGTH } from '../lib/slug.js'
 import { toPublicWedding, WEDDING_STATUSES } from '../lib/weddingContent.js'
@@ -7,16 +6,15 @@ import { toPublicWedding, WEDDING_STATUSES } from '../lib/weddingContent.js'
 /**
  * All wedding database access goes through this object, so routes never build queries themselves.
  *
- * Stored record:
- * {
- *   slug: 'sai-krishna-weds-sri-lakshmi',   // unique, the public link
- *   status: 'draft' | 'review' | 'published' | 'archived',
- *   content: { ...everything the invitation shows },          // the only part guests receive
- *   client: { name, phone, email }, notes: '...',             // internal, never public
- *   previewToken: '...',                                       // private link for the client's review
- *   revision: 3,                                               // increases on every change
- *   createdAt, updatedAt, publishedAt, createdBy, updatedBy
- * }
+ * Table `weddings` (see ensureSchema in ../db.js), one row per wedding:
+ *   id            text, a UUID (or the old MongoDB id for imported weddings; it names the upload folder)
+ *   slug          unique, the public link, e.g. 'sai-krishna-weds-sri-lakshmi'
+ *   status        'draft' | 'review' | 'published' | 'archived'
+ *   content       jsonb, everything the invitation shows: the only part guests receive
+ *   client, notes internal, never public
+ *   preview_token private link for the client's review
+ *   revision      increases on every change
+ *   created_at, updated_at, published_at, created_by, updated_by ({ id, name } of a staff member)
  */
 
 /** Links may only be renamed before they go live; a published link may already be shared on WhatsApp. */
@@ -29,15 +27,16 @@ export function newPreviewToken() {
 }
 
 function actor(staff) {
-  return staff ? { id: staff._id, name: staff.name } : null
+  return staff ? { id: staff.id, name: staff.name } : null
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Makes `%`, `_` and `\` match themselves in an ILIKE pattern. */
+function escapeLike(value) {
+  return value.replace(/[\\%_]/g, '\\$&')
 }
 
 function isDuplicateSlug(error) {
-  return error?.code === 11000 && Boolean(error.keyPattern?.slug ?? /slug/.test(error.message))
+  return error?.code === '23505' && /slug/.test(error.constraint_name ?? '')
 }
 
 function slugTaken(slug) {
@@ -46,57 +45,57 @@ function slugTaken(slug) {
   })
 }
 
-/** The full record as the admin app sees it. */
-export function toAdminRecord(record) {
+/** The full record as the admin app sees it, from a `weddings` row. */
+export function toAdminRecord(row) {
   return {
-    id: record._id.toHexString(),
-    slug: record.slug,
-    status: record.status,
-    revision: record.revision,
-    content: record.content,
-    client: record.client ?? {},
-    notes: record.notes ?? '',
-    previewToken: record.previewToken,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    publishedAt: record.publishedAt ?? null,
-    createdBy: record.createdBy ? { name: record.createdBy.name } : null,
-    updatedBy: record.updatedBy ? { name: record.updatedBy.name } : null,
+    id: row.id,
+    slug: row.slug,
+    status: row.status,
+    revision: row.revision,
+    content: row.content,
+    client: row.client ?? {},
+    notes: row.notes ?? '',
+    previewToken: row.preview_token,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    publishedAt: row.published_at ?? null,
+    createdBy: row.created_by ? { name: row.created_by.name } : null,
+    updatedBy: row.updated_by ? { name: row.updated_by.name } : null,
   }
 }
 
-function toSummary(record) {
+function toSummary(row) {
   return {
-    id: record._id.toHexString(),
-    slug: record.slug,
-    status: record.status,
-    groomName: record.content?.groom?.displayName ?? '',
-    brideName: record.content?.bride?.displayName ?? '',
-    muhurtham: record.content?.muhurtham?.datetime ?? null,
-    timeZone: record.content?.timeZone ?? null,
-    clientName: record.client?.name ?? '',
-    updatedAt: record.updatedAt,
-    updatedBy: record.updatedBy ? { name: record.updatedBy.name } : null,
+    id: row.id,
+    slug: row.slug,
+    status: row.status,
+    groomName: row.groom_name ?? '',
+    brideName: row.bride_name ?? '',
+    muhurtham: row.muhurtham ?? null,
+    timeZone: row.time_zone ?? null,
+    clientName: row.client_name ?? '',
+    updatedAt: row.updated_at,
+    updatedBy: row.updated_by ? { name: row.updated_by.name } : null,
   }
 }
 
-export function createWeddingRepository(db) {
-  const weddings = db.collection(COLLECTIONS.weddings)
+/** @param {{ sql: import('postgres').Sql, schema: string }} db  the result of connectToDatabase */
+export function createWeddingRepository({ sql, schema }) {
+  const weddings = sql(`${schema}.weddings`)
 
   async function findRecord(id) {
-    const record = id ? await weddings.findOne({ _id: id }) : null
-    if (!record) throw notFound()
-    return record
+    const [row] = id ? await sql`select * from ${weddings} where id = ${id}` : []
+    if (!row) throw notFound()
+    return row
   }
 
   /** Applies a change only if nobody else changed the wedding since `revision`. */
-  async function updateAtRevision(id, revision, update) {
-    const record = await weddings.findOneAndUpdate(
-      { _id: id, revision },
-      { ...update, $inc: { revision: 1 } },
-      { returnDocument: 'after' },
-    )
-    if (record) return record
+  async function updateAtRevision(id, revision, fields) {
+    const [row] = await sql`
+      update ${weddings} set ${sql(fields)}, revision = revision + 1
+      where id = ${id} and revision = ${revision}
+      returning *`
+    if (row) return row
     await findRecord(id) // throws 404 if it was deleted meanwhile
     throw new AppError(409, 'REVISION_CONFLICT', 'Someone else changed this wedding while you were editing. Reload to see their changes.')
   }
@@ -104,42 +103,49 @@ export function createWeddingRepository(db) {
   return {
     /** The guest-facing invitation, or null when the slug is unknown or the wedding is not published. */
     async findPublishedBySlug(slug) {
-      const record = await weddings.findOne({ slug, status: 'published' }, { projection: { _id: 0, slug: 1, content: 1 } })
-      return toPublicWedding(record)
+      const [row] = await sql`select slug, content from ${weddings} where slug = ${slug} and status = 'published'`
+      return toPublicWedding(row ?? null)
     },
 
     /** What the private preview link shows: any wedding that is not archived. */
     async findPreview(token) {
       if (typeof token !== 'string' || !PREVIEW_TOKEN_PATTERN.test(token)) return null
-      const record = await weddings.findOne(
-        { previewToken: token, status: { $ne: 'archived' } },
-        { projection: { _id: 0, slug: 1, content: 1, status: 1 } },
-      )
-      return record ? { status: record.status, wedding: toPublicWedding(record) } : null
+      const [row] = await sql`
+        select slug, content, status from ${weddings}
+        where preview_token = ${token} and status <> 'archived'`
+      return row ? { status: row.status, wedding: toPublicWedding(row) } : null
     },
 
     async list({ status = 'active', query = '', limit = 500 } = {}) {
-      const filter = {}
-      if (status === 'active') filter.status = { $in: ['draft', 'review', 'published'] }
-      else if (WEDDING_STATUSES.includes(status)) filter.status = status
+      const conditions = []
+      if (status === 'active') conditions.push(sql`status in ('draft', 'review', 'published')`)
+      else if (WEDDING_STATUSES.includes(status)) conditions.push(sql`status = ${status}`)
 
       const search = typeof query === 'string' ? query.trim().slice(0, 100) : ''
       if (search) {
-        const pattern = new RegExp(escapeRegExp(search), 'i')
-        filter.$or = [
-          { slug: pattern },
-          { 'content.groom.displayName': pattern },
-          { 'content.bride.displayName': pattern },
-          { 'client.name': pattern },
-        ]
+        const pattern = `%${escapeLike(search)}%`
+        conditions.push(sql`(
+          slug ilike ${pattern}
+          or content -> 'groom' ->> 'displayName' ilike ${pattern}
+          or content -> 'bride' ->> 'displayName' ilike ${pattern}
+          or client ->> 'name' ilike ${pattern}
+        )`)
       }
+      const where = conditions.length
+        ? sql`where ${conditions.reduce((all, condition) => sql`${all} and ${condition}`)}`
+        : sql``
 
-      const records = await weddings
-        .find(filter, { projection: { slug: 1, status: 1, 'content.groom.displayName': 1, 'content.bride.displayName': 1, 'content.muhurtham.datetime': 1, 'content.timeZone': 1, 'client.name': 1, updatedAt: 1, updatedBy: 1 } })
-        .sort({ updatedAt: -1 })
-        .limit(limit)
-        .toArray()
-      return records.map(toSummary)
+      const rows = await sql`
+        select id, slug, status, updated_at, updated_by,
+          content -> 'groom' ->> 'displayName' as groom_name,
+          content -> 'bride' ->> 'displayName' as bride_name,
+          content -> 'muhurtham' ->> 'datetime' as muhurtham,
+          content ->> 'timeZone' as time_zone,
+          client ->> 'name' as client_name
+        from ${weddings} ${where}
+        order by updated_at desc
+        limit ${limit}`
+      return rows.map(toSummary)
     },
 
     async findById(id) {
@@ -147,7 +153,8 @@ export function createWeddingRepository(db) {
     },
 
     async isSlugAvailable(slug) {
-      return !(await weddings.countDocuments({ slug }, { limit: 1 }))
+      const rows = await sql`select 1 from ${weddings} where slug = ${slug} limit 1`
+      return rows.length === 0
     },
 
     /** `base`, or `base-2`, `base-3`… whichever is free. */
@@ -162,30 +169,30 @@ export function createWeddingRepository(db) {
 
     async create({ slug, content, client = {}, notes = '', staff }) {
       const now = new Date()
-      const record = {
+      const row = {
         slug,
         status: 'draft',
         content,
         client,
         notes,
-        previewToken: newPreviewToken(),
+        preview_token: newPreviewToken(),
         revision: 1,
-        createdAt: now,
-        updatedAt: now,
-        publishedAt: null,
-        createdBy: actor(staff),
-        updatedBy: actor(staff),
+        created_at: now,
+        updated_at: now,
+        published_at: null,
+        created_by: actor(staff),
+        updated_by: actor(staff),
       }
       try {
-        const { insertedId } = await weddings.insertOne(record)
-        return toAdminRecord({ ...record, _id: insertedId })
+        const [created] = await sql`insert into ${weddings} ${sql(row)} returning *`
+        return toAdminRecord(created)
       } catch (error) {
         if (isDuplicateSlug(error)) throw slugTaken(slug)
         throw error
       }
     },
 
-    async update(id, { revision, slug, content, client, notes, staff }) {
+    async update(id, { revision, slug, content, client = {}, notes = '', staff }) {
       const current = await findRecord(id)
       if (current.revision !== revision) {
         throw new AppError(409, 'REVISION_CONFLICT', 'Someone else changed this wedding while you were editing. Reload to see their changes.')
@@ -196,10 +203,15 @@ export function createWeddingRepository(db) {
         })
       }
       try {
-        const record = await updateAtRevision(id, revision, {
-          $set: { slug, content, client, notes, updatedAt: new Date(), updatedBy: actor(staff) },
+        const row = await updateAtRevision(id, revision, {
+          slug,
+          content,
+          client,
+          notes,
+          updated_at: new Date(),
+          updated_by: actor(staff),
         })
-        return toAdminRecord(record)
+        return toAdminRecord(row)
       } catch (error) {
         if (isDuplicateSlug(error)) throw slugTaken(slug)
         throw error
@@ -209,15 +221,15 @@ export function createWeddingRepository(db) {
     async setStatus(id, { status, revision, staff }) {
       if (!WEDDING_STATUSES.includes(status)) throw new AppError(422, 'VALIDATION_FAILED', `Unknown status "${status}".`)
       const now = new Date()
-      const $set = { status, updatedAt: now, updatedBy: actor(staff) }
-      if (status === 'published') $set.publishedAt = now
-      return toAdminRecord(await updateAtRevision(id, revision, { $set }))
+      const fields = { status, updated_at: now, updated_by: actor(staff) }
+      if (status === 'published') fields.published_at = now
+      return toAdminRecord(await updateAtRevision(id, revision, fields))
     },
 
     /** Replaces the client's preview link; the old link stops working immediately. */
     async renewPreviewToken(id, { revision, staff }) {
-      const $set = { previewToken: newPreviewToken(), updatedAt: new Date(), updatedBy: actor(staff) }
-      return toAdminRecord(await updateAtRevision(id, revision, { $set }))
+      const fields = { preview_token: newPreviewToken(), updated_at: new Date(), updated_by: actor(staff) }
+      return toAdminRecord(await updateAtRevision(id, revision, fields))
     },
 
     /** A new draft with the same content, for starting a similar invitation. Client details are not copied. */
@@ -229,13 +241,13 @@ export function createWeddingRepository(db) {
 
     /** The content of every wedding (to tell which uploaded files are still shown somewhere). */
     async listContents() {
-      const records = await weddings.find({}, { projection: { content: 1 } }).toArray()
-      return records.map((record) => record.content)
+      const rows = await sql`select content from ${weddings}`
+      return rows.map((row) => row.content)
     },
 
     async remove(id) {
-      const { deletedCount } = await weddings.deleteOne({ _id: id })
-      if (!deletedCount) throw notFound()
+      const result = await sql`delete from ${weddings} where id = ${id}`
+      if (!result.count) throw notFound()
     },
 
     /**
@@ -247,53 +259,39 @@ export function createWeddingRepository(db) {
     async save({ slug, status, content }, { overwrite = false } = {}) {
       if (!WEDDING_STATUSES.includes(status)) throw new Error(`Unknown wedding status "${status}".`)
       const now = new Date()
-      const publishedAt = status === 'published' ? now : null
-
-      if (!overwrite) {
-        const result = await weddings.updateOne(
-          { slug },
-          {
-            $setOnInsert: {
-              slug,
-              status,
-              content,
-              client: {},
-              notes: '',
-              previewToken: newPreviewToken(),
-              revision: 1,
-              createdAt: now,
-              updatedAt: now,
-              publishedAt,
-            },
-          },
-          { upsert: true },
-        )
-        return result.upsertedCount ? 'created' : 'skipped'
+      const row = {
+        slug,
+        status,
+        content,
+        client: {},
+        notes: '',
+        preview_token: newPreviewToken(),
+        revision: 1,
+        created_at: now,
+        updated_at: now,
+        published_at: status === 'published' ? now : null,
       }
 
-      const result = await weddings.updateOne(
-        { slug },
-        {
-          $set: { status, content, updatedAt: now, publishedAt },
-          $inc: { revision: 1 },
-          $setOnInsert: { slug, client: {}, notes: '', previewToken: newPreviewToken(), createdAt: now },
-        },
-        { upsert: true },
-      )
-      return result.upsertedCount ? 'created' : 'updated'
-    },
-  }
-}
+      if (!overwrite) {
+        const inserted = await sql`insert into ${weddings} ${sql(row)} on conflict (slug) do nothing returning id`
+        return inserted.length ? 'created' : 'skipped'
+      }
 
-/**
- * Brings records written by earlier versions up to date (Phase 2 records had no revision or preview token).
- * Safe to run on every start.
- */
-export async function migrateWeddingRecords(db) {
-  const weddings = db.collection(COLLECTIONS.weddings)
-  await weddings.updateMany({ revision: { $exists: false } }, { $set: { revision: 1 } })
-  const missingToken = await weddings.find({ previewToken: { $exists: false } }, { projection: { _id: 1 } }).toArray()
-  for (const { _id } of missingToken) {
-    await weddings.updateOne({ _id, previewToken: { $exists: false } }, { $set: { previewToken: newPreviewToken() } })
+      // Written out in full: the driver's insert helper does not follow a table alias.
+      const [result] = await sql`
+        insert into ${weddings} as w
+          (slug, status, content, client, notes, preview_token, revision, created_at, updated_at, published_at)
+        values
+          (${row.slug}, ${row.status}, ${row.content}, ${row.client}, ${row.notes}, ${row.preview_token},
+           ${row.revision}, ${row.created_at}, ${row.updated_at}, ${row.published_at})
+        on conflict (slug) do update set
+          status = excluded.status,
+          content = excluded.content,
+          updated_at = excluded.updated_at,
+          published_at = excluded.published_at,
+          revision = w.revision + 1
+        returning (xmax = 0) as inserted`
+      return result.inserted ? 'created' : 'updated'
+    },
   }
 }

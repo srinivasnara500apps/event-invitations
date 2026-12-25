@@ -1,5 +1,7 @@
 import { once } from 'node:events'
+import { randomBytes } from 'node:crypto'
 import { createApp } from '../app.js'
+import { connectToDatabase } from '../db.js'
 import { toPublicWedding } from '../lib/weddingContent.js'
 
 export const TEMPLATE = `<!doctype html>
@@ -14,11 +16,28 @@ export const TEMPLATE = `<!doctype html>
   <body><div id="app"></div></body>
 </html>`
 
-export function databaseUnavailableError() {
-  return Object.assign(new Error('connection refused'), { name: 'MongoServerSelectionError' })
+/**
+ * Tests that need a real Postgres run when TEST_DATABASE_URL is set, e.g.
+ *   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test
+ * Each run gets its own throw-away schema, dropped afterwards; nothing else in that database is touched.
+ */
+export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL
+
+export async function connectTestDatabase() {
+  return connectToDatabase({ databaseUrl: TEST_DATABASE_URL, databaseSchema: `test_${randomBytes(6).toString('hex')}` })
 }
 
-/** In-memory stand-in for the MongoDB repository, with the same query rules. */
+export async function dropTestDatabase(database) {
+  if (!database) return
+  await database.sql`drop schema if exists ${database.sql(database.schema)} cascade`
+  await database.close()
+}
+
+export function databaseUnavailableError() {
+  return Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' })
+}
+
+/** In-memory stand-in for the wedding repository, with the same query rules. */
 export function createFakeRepository(records, { failWith = null } = {}) {
   const calls = []
   return {

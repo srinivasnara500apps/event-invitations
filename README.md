@@ -18,23 +18,40 @@ the muhurtham, a live countdown, the functions, the venue map, a photo gallery, 
 
 ## Tech stack
 
-Vue 3, Vite, Vue Router, Tailwind CSS 4, GSAP, Swiper · Node.js, Express 5, MongoDB · Cloudinary (optional).
+Vue 3, Vite, Vue Router, Tailwind CSS 4, GSAP, Swiper · Node.js, Express 5, Postgres (Supabase) · Cloudinary
+(optional).
 JavaScript throughout; tests use Node's built-in test runner.
 
 ## Quick start
 
-Requires Node 20.19+ (or 22.12+) and MongoDB 7+ (local or MongoDB Atlas).
+Requires Node 20.19+ (or 22.12+) and Postgres 14+ (a Supabase project, or any Postgres).
 
 ```bash
 npm install
-cp .env.example .env    # set MONGODB_URI if MongoDB is not on localhost
-npm run db:seed         # loads the sample invitation
+cp .env.example .env    # set DATABASE_URL (see Database below)
+npm run db:seed         # creates the tables and loads the sample invitation
 npm run staff -- create --email you@example.com --name "Your Name"   # first admin; asks for a password
 npm run dev             # http://localhost:3000
 ```
 
-Open `/` for the sample invitation and `/admin` for the admin panel. To run MongoDB with Docker:
-`docker run -d -p 27017:27017 --name invitations-mongo mongo:8`.
+Open `/` for the sample invitation and `/admin` for the admin panel.
+
+## Database
+
+1. In Supabase, open your project → **Connect** → **Session pooler** and copy the URI.
+2. Put it in `.env` as `DATABASE_URL=…`, with your database password in place of `[YOUR-PASSWORD]`.
+   Percent-encode special characters in the password (`@` → `%40`, `#` → `%23`, `/` → `%2F`).
+3. Start the server or run `npm run db:seed`: the tables are created automatically.
+
+The tables live in their own schema, `event_invitations` (change it with `DATABASE_SCHEMA`), so they never
+mix with other apps in the same Supabase project. That schema is not exposed through Supabase's Data API, and
+row level security is on as a second lock. Use the Session pooler rather than the direct connection, which
+needs IPv6.
+
+**Coming from the MongoDB version?** With MongoDB still running, run `npm run db:import-mongo -- --dry-run`
+to see what would be copied, then `npm run db:import-mongo`. It only reads MongoDB (`MONGODB_URI` and
+`MONGODB_DB`, default local `andhra_wedding`). Invitations keep their ids, so uploaded photos stay linked, and
+staff keep their passwords. Anything already in Postgres is skipped, so it is safe to run twice.
 
 ## Commands
 
@@ -42,11 +59,12 @@ Open `/` for the sample invitation and `/admin` for the admin panel. To run Mong
 | --- | --- |
 | `npm run dev` | Development server with hot reload (restart after changing `server/`) |
 | `npm run build` | Build the frontend into `dist/` |
-| `npm start` | Production server (requires `MONGODB_URI`) |
+| `npm start` | Production server |
 | `npm run db:seed` | Load the sample invitations (`-- --overwrite` replaces existing ones) |
+| `npm run db:import-mongo` | One-time copy from the earlier MongoDB version (`-- --dry-run` to preview) |
 | `npm run staff -- <command>` | Staff accounts: `create`, `set-password`, `disable`, `enable`, `list` |
 | `npm run media:check` | Check the Cloudinary settings without uploading |
-| `npm test` | Run the tests (set `TEST_MONGODB_URI` to include database tests) |
+| `npm test` | Run the tests (set `TEST_DATABASE_URL` to include database tests) |
 
 ## Configuration
 
@@ -54,8 +72,8 @@ Set these in `.env` (see `.env.example`) or in your host's environment. Never co
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `MONGODB_URI` | local in development | Database connection; required in production |
-| `MONGODB_DB` | `andhra_wedding` | Database name |
+| `DATABASE_URL` | none (required) | Postgres connection string (Supabase Session pooler) |
+| `DATABASE_SCHEMA` | `event_invitations` | Schema for this app's tables |
 | `PORT`, `HOST` | `3000`, `0.0.0.0` | Where the server listens |
 | `PUBLIC_SITE_URL` | request address | Public https address for link previews; set it in production |
 | `TRUST_PROXY` | `0` | `1` behind a proxy (Render, Railway, Nginx) |
@@ -115,16 +133,18 @@ Use any host that runs a long-lived Node process (Render, Railway, Fly.io, a VPS
 not work.
 
 1. Build with `npm ci && npm run build`, start with `npm start`.
-2. Set `MONGODB_URI`, `PUBLIC_SITE_URL`, `TRUST_PROXY=1` behind a proxy, and `CLOUDINARY_URL` for uploads.
+2. Set `DATABASE_URL`, `PUBLIC_SITE_URL`, `TRUST_PROXY=1` behind a proxy, and `CLOUDINARY_URL` for uploads.
 3. Point the health check at `GET /api/health`.
 4. Create the first admin with `npm run staff -- create …` against the production database.
 
-Serve the site over https.
+Serve the site over https. Supabase's free plan pauses a project after about a week without activity, and
+invitations stop opening until it is restored from the dashboard; use a paid plan for live invitations.
 
 ## Known limitations
 
 - Only wedding invitations so far; other events (housewarming, birthday and more) are planned.
 - Cloudinary uploads were tested against a simulation; upload one real photo to confirm.
+- The database code was tested against a local Postgres, not yet against Supabase itself.
 - A replaced photo stays in Cloudinary until its invitation is deleted.
 - There is no staff-management screen yet; use `npm run staff`.
 - The sample photos, music and WhatsApp numbers are placeholders. The bundled music is an original

@@ -118,14 +118,14 @@ async function run(command, options, staff) {
     }
     case 'set-password': {
       const member = await findOrFail(staff, requireEmail(options))
-      await staff.setPassword(member._id, await hashPassword(await askNewPassword()))
+      await staff.setPassword(member.id, await hashPassword(await askNewPassword()))
       console.log(`Password changed for ${member.email}. Their existing sessions were signed out.`)
       return
     }
     case 'disable':
     case 'enable': {
       const member = await findOrFail(staff, requireEmail(options))
-      await staff.setActive(member._id, command === 'enable')
+      await staff.setActive(member.id, command === 'enable')
       console.log(`${member.email} is now ${command === 'enable' ? 'enabled' : 'disabled and signed out'}.`)
       return
     }
@@ -155,13 +155,13 @@ async function main() {
 
   loadEnvFile()
   const config = readConfig({ isProduction: false })
-  const { client, db } = await connectToDatabase(config).catch((error) => {
-    throw new Error(describeConnectionError(error, config.mongoUri))
+  const database = await connectToDatabase(config).catch((error) => {
+    throw new Error(describeConnectionError(error, config.databaseUrl))
   })
   try {
-    await run(command, options, createStaffRepository(db))
+    await run(command, options, createStaffRepository(database))
   } finally {
-    await client.close()
+    await database.close()
   }
 }
 
