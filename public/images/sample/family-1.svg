@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a0f08"/><stop offset="1" stop-color="#5a2a12"/></linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".45" r=".75">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.45"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3dc9b"/><stop offset=".5" stop-color="#c99a45"/><stop offset="1" stop-color="#8a6224"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#bg)"/>
+  <g transform="translate(140 560) scale(0.75)">
+      <circle cx="0.0" cy="-70.0" r="70" fill="#ffb347" opacity=".18"/>
+      <path d="M0-120c26 30 30 55 0 85-30-30-26-55 0-85z" fill="#ffd25a"/>
+      <path d="M0-95c12 15 13 28 0 45-13-17-12-30 0-45z" fill="#fffbe6"/>
+      <path d="M-90-30c15 50 165 50 180 0-30-14-150-14-180 0z" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+      <path d="M-30 10h60l14 30h-88z" fill="url(#gold)"/>
+    </g><g transform="translate(270 560) scale(0.9)">
+      <circle cx="0.0" cy="-70.0" r="70" fill="#ffb347" opacity=".18"/>
+      <path d="M0-120c26 30 30 55 0 85-30-30-26-55 0-85z" fill="#ffd25a"/>
+      <path d="M0-95c12 15 13 28 0 45-13-17-12-30 0-45z" fill="#fffbe6"/>
+      <path d="M-90-30c15 50 165 50 180 0-30-14-150-14-180 0z" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+      <path d="M-30 10h60l14 30h-88z" fill="url(#gold)"/>
+    </g><g transform="translate(400 560) scale(1.1)">
+      <circle cx="0.0" cy="-70.0" r="70" fill="#ffb347" opacity=".18"/>
+      <path d="M0-120c26 30 30 55 0 85-30-30-26-55 0-85z" fill="#ffd25a"/>
+      <path d="M0-95c12 15 13 28 0 45-13-17-12-30 0-45z" fill="#fffbe6"/>
+      <path d="M-90-30c15 50 165 50 180 0-30-14-150-14-180 0z" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+      <path d="M-30 10h60l14 30h-88z" fill="url(#gold)"/>
+    </g><g transform="translate(530 560) scale(0.9)">
+      <circle cx="0.0" cy="-70.0" r="70" fill="#ffb347" opacity=".18"/>
+      <path d="M0-120c26 30 30 55 0 85-30-30-26-55 0-85z" fill="#ffd25a"/>
+      <path d="M0-95c12 15 13 28 0 45-13-17-12-30 0-45z" fill="#fffbe6"/>
+      <path d="M-90-30c15 50 165 50 180 0-30-14-150-14-180 0z" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+      <path d="M-30 10h60l14 30h-88z" fill="url(#gold)"/>
+    </g><g transform="translate(660 560) scale(0.75)">
+      <circle cx="0.0" cy="-70.0" r="70" fill="#ffb347" opacity=".18"/>
+      <path d="M0-120c26 30 30 55 0 85-30-30-26-55 0-85z" fill="#ffd25a"/>
+      <path d="M0-95c12 15 13 28 0 45-13-17-12-30 0-45z" fill="#fffbe6"/>
+      <path d="M-90-30c15 50 165 50 180 0-30-14-150-14-180 0z" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+      <path d="M-30 10h60l14 30h-88z" fill="url(#gold)"/>
+    </g>
+  <rect width="800" height="1000" fill="url(#vignette)"/>
+  <rect x="28" y="28" width="744" height="944" rx="18" fill="none" stroke="url(#gold)" stroke-width="2" opacity=".85"/>
+  <rect x="40" y="40" width="720" height="920" rx="12" fill="none" stroke="url(#gold)" stroke-width="1" opacity=".5"/>
+  <rect x="280" y="62" width="240" height="40" rx="20" fill="rgba(20,4,7,0.45)"/>
+  <text x="400" y="89" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="6" fill="#f1e3bc">SAMPLE IMAGE</text>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe3e6"/><stop offset="1" stop-color="#e4c989"/></linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".45" r=".75">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.18"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3dc9b"/><stop offset=".5" stop-color="#c99a45"/><stop offset="1" stop-color="#8a6224"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#bg)"/>
+  <path d="M200 900c10-170 90-260 200-260s190 90 200 260z" fill="#8b1e2f"/>
+  <path d="M230 820c80-100 230-120 340-60" fill="none" stroke="#d4af5f" stroke-width="16"/>
+  <rect x="365" y="520" width="70" height="140" rx="30" fill="#c08a5e"/>
+  <ellipse cx="400" cy="400" rx="92" ry="118" fill="#c99a6e"/>
+  <path d="M310 330c0-90 50-140 90-140s90 50 90 140c0 30-8 60-20 80-4-60-30-110-70-110s-66 50-70 110c-12-20-20-50-20-80z" fill="#3b2416"/>
+       <path d="M480 360c40 120 40 260 0 380" fill="none" stroke="#3b2416" stroke-width="26" stroke-linecap="round"/>
+       <circle cx="488.0" cy="420.0" r="9" fill="#fffaf0"/><circle cx="493.0" cy="460.0" r="9" fill="#fffaf0"/><circle cx="493.5" cy="500.0" r="9" fill="#fffaf0"/><circle cx="488.8" cy="540.0" r="9" fill="#fffaf0"/><circle cx="483.5" cy="580.0" r="9" fill="#fffaf0"/><circle cx="482.2" cy="620.0" r="9" fill="#fffaf0"/><circle cx="486.3" cy="660.0" r="9" fill="#fffaf0"/><circle cx="491.9" cy="700.0" r="9" fill="#fffaf0"/>
+       <circle cx="400.0" cy="246.0" r="9" fill="#e4c989"/>
+  <circle cx="400.0" cy="330.0" r="6" fill="#b3121f"/>
+  <rect width="800" height="1000" fill="url(#vignette)"/>
+  <rect x="28" y="28" width="744" height="944" rx="18" fill="none" stroke="url(#gold)" stroke-width="2" opacity=".85"/>
+  <rect x="40" y="40" width="720" height="920" rx="12" fill="none" stroke="url(#gold)" stroke-width="1" opacity=".5"/>
+  <rect x="257.5" y="62" width="285" height="40" rx="20" fill="rgba(255,253,248,0.7)"/>
+  <text x="400" y="89" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="6" fill="#6e1423">SAMPLE PORTRAIT</text>
+</svg>

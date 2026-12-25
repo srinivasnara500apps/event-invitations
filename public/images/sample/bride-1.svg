@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe3e6"/><stop offset="1" stop-color="#e9b7a3"/></linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".45" r=".75">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.18"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3dc9b"/><stop offset=".5" stop-color="#c99a45"/><stop offset="1" stop-color="#8a6224"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#bg)"/>
+  <path d="M0 0C70 -92 49 -195.5 0 -230C-49 -195.5 -70 -92 0 0z" transform="translate(400 600) rotate(-80)" fill="#e79aa6" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -92 49 -195.5 0 -230C-49 -195.5 -70 -92 0 0z" transform="translate(400 600) rotate(-55)" fill="#e79aa6" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -92 49 -195.5 0 -230C-49 -195.5 -70 -92 0 0z" transform="translate(400 600) rotate(55)" fill="#e79aa6" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -92 49 -195.5 0 -230C-49 -195.5 -70 -92 0 0z" transform="translate(400 600) rotate(80)" fill="#e79aa6" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -108 49 -229.5 0 -270C-49 -229.5 -70 -108 0 0z" transform="translate(400 600) rotate(-35)" fill="#f2b8c1" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -108 49 -229.5 0 -270C-49 -229.5 -70 -108 0 0z" transform="translate(400 600) rotate(-15)" fill="#f2b8c1" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -108 49 -229.5 0 -270C-49 -229.5 -70 -108 0 0z" transform="translate(400 600) rotate(15)" fill="#f2b8c1" stroke="#7a1828" stroke-width="2"/><path d="M0 0C70 -108 49 -229.5 0 -270C-49 -229.5 -70 -108 0 0z" transform="translate(400 600) rotate(35)" fill="#f2b8c1" stroke="#7a1828" stroke-width="2"/><path d="M0 0C75 -120 52.5 -255 0 -300C-52.5 -255 -75 -120 0 0z" transform="translate(400 600) rotate(0)" fill="#fbd3d9" stroke="#7a1828" stroke-width="2"/>
+  <path d="M240 640c60 30 260 30 320 0" fill="none" stroke="#3a6420" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="150.0" cy="230.0" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="183.0" cy="240.5" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="216.0" cy="249.2" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="249.0" cy="254.7" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="282.0" cy="255.9" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="315.0" cy="252.7" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="348.0" cy="245.6" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="381.0" cy="235.8" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="414.0" cy="225.0" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="447.0" cy="215.1" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="480.0" cy="207.8" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="513.0" cy="204.2" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="546.0" cy="205.1" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="579.0" cy="210.2" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="612.0" cy="218.7" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/><circle cx="645.0" cy="229.1" r="11" fill="#fffaf0" stroke="#d9c9a3" stroke-width="1.5"/>
+  <rect width="800" height="1000" fill="url(#vignette)"/>
+  <rect x="28" y="28" width="744" height="944" rx="18" fill="none" stroke="url(#gold)" stroke-width="2" opacity=".85"/>
+  <rect x="40" y="40" width="720" height="920" rx="12" fill="none" stroke="url(#gold)" stroke-width="1" opacity=".5"/>
+  <rect x="280" y="62" width="240" height="40" rx="20" fill="rgba(255,253,248,0.7)"/>
+  <text x="400" y="89" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="6" fill="#6e1423">SAMPLE IMAGE</text>
+</svg>

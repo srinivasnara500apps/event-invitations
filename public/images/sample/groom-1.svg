@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3b3a"/><stop offset="1" stop-color="#2a5d4f"/></linearGradient>
+    <radialGradient id="vignette" cx=".5" cy=".45" r=".75">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.45"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3dc9b"/><stop offset=".5" stop-color="#c99a45"/><stop offset="1" stop-color="#8a6224"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#bg)"/>
+  <path d="M0 0C22 -40 22 -95 0 -150C-22 -95 -22 -40 0 0z" transform="translate(400 420) rotate(-60)" fill="#4d7a2f" stroke="#2f5219" stroke-width="2"/><path d="M0 0C22 -40 22 -95 0 -150C-22 -95 -22 -40 0 0z" transform="translate(400 420) rotate(-35)" fill="#4d7a2f" stroke="#2f5219" stroke-width="2"/><path d="M0 0C22 -40 22 -95 0 -150C-22 -95 -22 -40 0 0z" transform="translate(400 420) rotate(-12)" fill="#4d7a2f" stroke="#2f5219" stroke-width="2"/><path d="M0 0C22 -40 22 -95 0 -150C-22 -95 -22 -40 0 0z" transform="translate(400 420) rotate(12)" fill="#4d7a2f" stroke="#2f5219" stroke-width="2"/><path d="M0 0C22 -40 22 -95 0 -150C-22 -95 -22 -40 0 0z" transform="translate(400 420) rotate(35)" fill="#4d7a2f" stroke="#2f5219" stroke-width="2"/><path d="M0 0C22 -40 22 -95 0 -150C-22 -95 -22 -40 0 0z" transform="translate(400 420) rotate(60)" fill="#4d7a2f" stroke="#2f5219" stroke-width="2"/>
+  <ellipse cx="400" cy="360" rx="70" ry="85" fill="#8a5a2b" stroke="#5c3a17" stroke-width="3"/>
+  <path d="M345 330c30-20 80-20 110 0" fill="none" stroke="#c49a6c" stroke-width="4"/>
+  <path d="M310 450h180c50 50 60 190-20 250H330c-80-60-70-200-20-250z" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+  <rect x="330" y="420" width="140" height="34" rx="8" fill="url(#gold)" stroke="#6b4915" stroke-width="3"/>
+  <path d="M300 560h200" stroke="#8b1e2f" stroke-width="10"/>
+  <circle cx="325.0" cy="560.0" r="5" fill="#f3dc9b"/><circle cx="350.0" cy="560.0" r="5" fill="#f3dc9b"/><circle cx="375.0" cy="560.0" r="5" fill="#f3dc9b"/><circle cx="400.0" cy="560.0" r="5" fill="#f3dc9b"/><circle cx="425.0" cy="560.0" r="5" fill="#f3dc9b"/><circle cx="450.0" cy="560.0" r="5" fill="#f3dc9b"/><circle cx="475.0" cy="560.0" r="5" fill="#f3dc9b"/>
+  <circle cx="400.0" cy="620.0" r="22" fill="#b3121f"/>
+  <rect width="800" height="1000" fill="url(#vignette)"/>
+  <rect x="28" y="28" width="744" height="944" rx="18" fill="none" stroke="url(#gold)" stroke-width="2" opacity=".85"/>
+  <rect x="40" y="40" width="720" height="920" rx="12" fill="none" stroke="url(#gold)" stroke-width="1" opacity=".5"/>
+  <rect x="280" y="62" width="240" height="40" rx="20" fill="rgba(20,4,7,0.45)"/>
+  <text x="400" y="89" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="19" letter-spacing="6" fill="#f1e3bc">SAMPLE IMAGE</text>
+</svg>
